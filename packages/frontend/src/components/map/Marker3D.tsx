@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useMap } from "react-map-gl/mapbox";
-import mapboxgl from "mapbox-gl";
+import { useMap } from "react-map-gl/maplibre";
+import maplibregl from "maplibre-gl";
 
 interface Marker3DProps {
   longitude: number;
@@ -18,7 +18,7 @@ interface Marker3DProps {
 
 /**
  * A Marker component that supports 3D altitude positioning above ground.
- * Uses the native mapbox-gl Marker.setAltitude() API which positions the
+ * Uses the Mapbox-only Marker.setAltitude() when available (no-op on MapLibre);
  * marker at the given meters above the map plane (terrain surface when
  * terrain is enabled).
  */
@@ -34,7 +34,7 @@ export function Marker3D({
   children,
 }: Marker3DProps) {
   const { current: mapRef } = useMap();
-  const markerRef = useRef<mapboxgl.Marker | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const callbacksRef = useRef({ onDragStart, onDrag, onDragEnd });
   callbacksRef.current = { onDragStart, onDrag, onDragEnd };
@@ -50,14 +50,14 @@ export function Marker3D({
     const map = mapRef.getMap();
 
     const el = containerRef.current!;
-    const marker = new mapboxgl.Marker({
+    const marker = new maplibregl.Marker({
       element: el,
       anchor,
       draggable,
     });
 
     marker.setLngLat([longitude, latitude]);
-    (marker as any).setAltitude(altitude);
+    (marker as unknown as { setAltitude?: (a: number) => void }).setAltitude?.(altitude);
     marker.addTo(map);
     markerRef.current = marker;
 
@@ -91,7 +91,7 @@ export function Marker3D({
   useEffect(() => {
     if (markerRef.current) {
       markerRef.current.setLngLat([longitude, latitude]);
-      (markerRef.current as any).setAltitude(altitude);
+      (markerRef.current as unknown as { setAltitude?: (a: number) => void }).setAltitude?.(altitude);
     }
   }, [longitude, latitude, altitude]);
 

@@ -140,3 +140,9 @@ Final todos should be:
 3. Push to remote
 
 <!-- END:task-completion-rules -->
+
+## Hong Kong fork notes
+
+- `P1–P4 HK localization` on branch `feat/hk-localization`: no Mapbox token required (MapLibre + LandsD/Esri raster basemaps in `src/lib/basemaps.ts`); CAD eSUA RFZ provider (`packages/backend/src/services/airspace/provider-cad.ts`); HK DTM sampler (`services/terrain.ts`, `data/dtm.*`); `/api/weather` proxy (HKO + Open-Meteo); `src/lib/hkPlanner.ts` (sensors, deliverable presets, 3DGS rings, Litchi CSV, Cap. 448G checks, mission brief); `GuidedPanel` inside the grid/orbit template panels; `EnvironmentPanel`; `Open3DPreview` (needs `OPEN3DHK_TILESET_URL`).
+- Server data lives in `data/` (`cad-rfz.geojson`, `dtm.json`, `dtm.f32`); the RFZ refresh runs daily via crontab on the Oracle host.
+- Checks: `npm test -w packages/backend` and `npx tsx packages/frontend/src/lib/hkPlanner.check.ts`.

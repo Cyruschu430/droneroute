@@ -21,6 +21,9 @@ import {
   CircleHelp,
   Triangle,
   Shield,
+  CloudSun,
+  FileText,
+  Box,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,8 +51,15 @@ import { formatDistance } from "@/lib/units";
 import { useAirspaceStore } from "@/store/airspaceStore";
 import { api } from "@/lib/api";
 import { getObstacleWarnings, getAirspaceWarnings } from "@/lib/geo";
+import { EnvironmentPanel } from "@/components/mission/EnvironmentPanel";
+import { Open3DPreview } from "@/components/map/Open3DPreview";
+import {
+  hkComplianceFindings,
+  buildLitchiCsv,
+  buildMissionBrief,
+} from "@/lib/hkPlanner";
 
-type SidebarSection = "waypoints" | "pois" | "obstacles" | "config";
+type SidebarSection = "waypoints" | "pois" | "obstacles" | "config" | "environment";
 
 export default function App() {
   const {
@@ -77,12 +87,14 @@ export default function App() {
     pois: false,
     obstacles: false,
     config: false,
+    environment: false,
   });
 
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [showOpen3D, setShowOpen3D] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { token, email: userEmail, logout, restore, isAdmin } = useAuthStore();
@@ -159,6 +171,12 @@ export default function App() {
     [waypoints, config.autoFlightSpeed],
   );
 
+  // HK Cap. 448G findings (altitude / speed vs drone category)
+  const hkFindings = useMemo(
+    () => hkComplianceFindings(waypoints, config),
+    [waypoints, config],
+  );
+
   // Aggregated warnings for overlay
   const warnings = useMemo(() => {
     const result: Warning[] = [];
@@ -197,6 +215,13 @@ export default function App() {
         message: `Flight path enters ${restrictedCount} restricted airspace zone${restrictedCount > 1 ? "s" : ""} — authorization may be required`,
       });
     }
+    for (const f of hkFindings) {
+      result.push({
+        id: f.id,
+        type: "hk",
+        message: `${f.label}: ${f.detail}`,
+      });
+    }
     return result;
   }, [
     obstacleWarnings,
@@ -204,6 +229,7 @@ export default function App() {
     flightStats,
     config.maxBatteryMinutes,
     airspaceWarnings,
+    hkFindings,
   ]);
 
   // Compute Gravatar URL when email changes
@@ -253,6 +279,50 @@ export default function App() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const downloadText = (filename: string, text: string, mime = "text/plain;charset=utf-8") => {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleLitchi = (trigger: "distance" | "time") => {
+    if (waypoints.length < 2) {
+      toast.warning("Need at least 2 waypoints to export");
+      return;
+    }
+    const stored = Number(localStorage.getItem("hk_photo_interval_m") || "0");
+    const result = buildLitchiCsv(waypoints, config, { trigger, intervalM: stored });
+    const base = (missionName || "mission").replace(/[^a-zA-Z0-9_-]/g, "_");
+    for (const f of result.files) {
+      downloadText(f.name === "litchi.csv" ? `${base}_litchi.csv` : `${base}_${f.name}`, f.csv, "text/csv");
+    }
+    for (const w of result.warnings) toast.warning(w);
+    toast.success(
+      `Litchi CSV (${trigger} trigger, photo every ${trigger === "time" ? `${result.timeIntervalS.toFixed(1)} s` : `${result.distanceIntervalM.toFixed(1)} m`})`,
+    );
+  };
+
+  const handleBrief = () => {
+    let planNotes: string[] = [];
+    try {
+      planNotes = JSON.parse(localStorage.getItem("hk_plan_notes") || "[]");
+    } catch {
+      planNotes = [];
+    }
+    const md = buildMissionBrief({
+      missionName,
+      waypoints,
+      config,
+      findings: hkFindings,
+      planNotes,
+    });
+    downloadText(`${(missionName || "mission").replace(/[^a-zA-Z0-9_-]/g, "_")}_brief.md`, md, "text/markdown");
   };
 
   const handleSave = async () => {
@@ -468,6 +538,15 @@ export default function App() {
               <Button
                 variant="ghost"
                 size="icon"
+                onClick={() => setShowOpen3D(true)}
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                title="Open3Dhk 3D reference preview"
+              >
+                <Box className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => setCurrentPage("routes")}
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 title="My routes"
@@ -546,6 +625,41 @@ export default function App() {
           />
         </div>
 
+        {/* HK export row: Litchi CSV (app / DJI Fly) + mission brief */}
+        <div className="flex gap-1 px-2 pb-2 border-b border-border">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleLitchi("distance")}
+            disabled={waypoints.length < 2}
+            className="flex-1 text-[10px] h-7 px-1"
+            title="Litchi CSV — distance-triggered photos (Litchi app)"
+          >
+            Litchi app
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleLitchi("time")}
+            disabled={waypoints.length < 2}
+            className="flex-1 text-[10px] h-7 px-1"
+            title="Litchi CSV — time-triggered photos (DJI Fly via Litchi Hub)"
+          >
+            Litchi Fly
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleBrief}
+            disabled={waypoints.length === 0}
+            className="flex-1 text-[10px] h-7 px-1 gap-1"
+            title="Download the mission brief (Markdown)"
+          >
+            <FileText className="h-3 w-3" />
+            Brief
+          </Button>
+        </div>
+
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto">
           {/* Waypoints section — BLUE accent */}
@@ -610,6 +724,28 @@ export default function App() {
             {expandedSections.obstacles && (
               <div className="max-h-[30vh] overflow-y-auto section-expand">
                 <ObstacleList />
+              </div>
+            )}
+          </div>
+
+          {/* HK environment section — AMBER accent */}
+          <div className="border-l-2 border-amber-500/70 bg-amber-500/[0.03]">
+            <button
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-amber-500/10 hover:bg-amber-500/15 text-amber-400"
+              onClick={() => toggleSection("environment")}
+              title="Sun, daylight window, HK weather and wind forecast"
+            >
+              {expandedSections.environment ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronRight className="h-3 w-3" />
+              )}
+              <CloudSun className="h-3 w-3" />
+              Sun & weather (HK)
+            </button>
+            {expandedSections.environment && (
+              <div className="max-h-[46vh] overflow-y-auto section-expand p-2">
+                <EnvironmentPanel />
               </div>
             )}
           </div>
@@ -811,6 +947,7 @@ export default function App() {
         <AccountModal onClose={() => setShowAccountMenu(false)} />
       )}
       {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
+      {showOpen3D && <Open3DPreview onClose={() => setShowOpen3D(false)} />}
       <WelcomeDialog />
     </div>
   );

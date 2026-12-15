@@ -3,7 +3,7 @@ import { useState } from "react";
 
 export interface Warning {
   id: string;
-  type: "battery" | "obstacle" | "airspace";
+  type: "battery" | "obstacle" | "airspace" | "hk";
   message: string;
 }
 

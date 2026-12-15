@@ -23,13 +23,14 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",
-    "mapbox-gl": "^3.24.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-map-gl": "^8.1.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "maplibre-gl": "^5.9.0",
+    "suncalc": "^1.9.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",
@@ -38,6 +39,8 @@
     "@vitejs/plugin-react": "^6.0.2",
     "tailwindcss": "^4.2.4",
     "typescript": "^6.0.3",
-    "vite": "^8.0.9"
+    "vite": "^8.0.9",
+    "@types/suncalc": "^1.9.0",
+    "@types/geojson": "^7946.0.16"
   }
 }

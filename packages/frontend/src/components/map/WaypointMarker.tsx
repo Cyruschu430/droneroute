@@ -4,7 +4,7 @@ import { usePreferencesStore } from "@/store/preferencesStore";
 import { formatHeight, formatSpeed } from "@/lib/units";
 import type { Waypoint } from "@droneroute/shared";
 import { useMemo, useCallback, useState, useEffect } from "react";
-import { useMap } from "react-map-gl/mapbox";
+import { useMap } from "react-map-gl/maplibre";
 import { Marker3D } from "./Marker3D";
 
 interface WaypointMarkerProps {
@@ -73,11 +73,13 @@ function DropLine({ waypoint }: { waypoint: Waypoint }) {
     const map = mapRef.getMap();
 
     const update = () => {
-      const lngLat = { lng: waypoint.longitude, lat: waypoint.latitude };
-      const atAlt = map.project(lngLat, waypoint.height);
-      const atGround = map.project(lngLat, 0);
-      // Vertical distance in pixels (ground is below, so larger y)
-      setLength(Math.max(0, atGround.y - atAlt.y));
+      // MapLibre's project() has no altitude argument — convert metres to
+      // pixels with the Web-Mercator ground resolution at this latitude/zoom.
+      const zoom = map.getZoom();
+      const mpp =
+        (156543.03392 * Math.cos((waypoint.latitude * Math.PI) / 180)) /
+        Math.pow(2, zoom);
+      setLength(mpp > 0 ? Math.min(240, Math.max(0, waypoint.height / mpp)) : 0);
     };
 
     update();

@@ -91,6 +91,7 @@ export interface GridParams {
   addPhotos: boolean;
   rotationDeg: number; // rotation of the grid in degrees (0-360)
   reverse: boolean; // fly the grid in reverse order
+  crosshatch?: boolean; // second pass rotated 90° (3D mesh / crosshatch survey)
 }
 
 export interface FacadeParams {
@@ -222,6 +223,7 @@ export function generateGrid(params: GridParams): TemplateResult {
     addPhotos,
     rotationDeg,
     reverse,
+    crosshatch,
   } = params;
   const [lat1, lng1] = corner1;
   const [lat2, lng2] = corner2;
@@ -332,6 +334,18 @@ export function generateGrid(params: GridParams): TemplateResult {
 
   if (reverse) {
     waypoints.reverse();
+  }
+
+  // Crosshatch: orthographic second pass at 90° (dedupes nothing — the rotated
+  // grid may share the last waypoint of the first pass, which is fine).
+  if (crosshatch) {
+    const second = generateGrid({
+      ...params,
+      crosshatch: false,
+      rotationDeg: (rotationDeg + 270) % 360, // 90° across
+      reverse: !reverse,
+    });
+    waypoints.push(...second.waypoints);
   }
 
   return { waypoints, pois: [] };

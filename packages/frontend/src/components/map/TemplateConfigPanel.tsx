@@ -32,6 +32,7 @@ import type {
   PencilParams,
 } from "@/lib/templates";
 import type { PointOfInterest } from "@droneroute/shared";
+import { GuidedPanel } from "./GuidedPanel";
 
 interface TemplateConfigPanelProps {
   type: TemplateType;
@@ -502,6 +503,17 @@ export function TemplateConfigPanel({
             </div>
           )}
         </div>
+      )}
+
+      {(type === "grid" || type === "orbit") && (
+        <GuidedPanel
+          kind={type}
+          gridParams={gridParams}
+          orbitParams={orbitParams}
+          onGridChange={onGridChange}
+          onOrbitChange={onOrbitChange}
+          onCancel={onCancel}
+        />
       )}
 
       {/* Action buttons */}

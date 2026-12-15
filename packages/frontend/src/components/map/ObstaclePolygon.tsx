@@ -1,4 +1,4 @@
-import { Source, Layer, Marker } from "react-map-gl/mapbox";
+import { Source, Layer, Marker } from "react-map-gl/maplibre";
 import type { Obstacle } from "@droneroute/shared";
 import { useMissionStore } from "@/store/missionStore";
 import { useMemo } from "react";

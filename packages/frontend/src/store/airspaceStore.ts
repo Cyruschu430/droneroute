@@ -1,3 +1,4 @@
+import type { Geometry } from "geojson";
 import { create } from "zustand";
 import { api } from "@/lib/api";
 
@@ -7,7 +8,7 @@ export interface AirspaceZone {
   id: string;
   name: string;
   severity: ZoneSeverity;
-  geometry: GeoJSON.Geometry;
+  geometry: Geometry;
   altitudeLower?: number;
   altitudeUpper?: number;
   description?: string;
@@ -24,6 +25,11 @@ export interface AirspaceProviderInfo {
 
 /** Static list of known providers with UI metadata. */
 export const AIRSPACE_PROVIDERS: AirspaceProviderInfo[] = [
+  {
+    id: "cad",
+    name: "Hong Kong (CAD eSUA)",
+    description: "Restricted Flying Zones (Cap. 448G) — daily snapshot",
+  },
   {
     id: "enaire",
     name: "Spain (ENAIRE)",

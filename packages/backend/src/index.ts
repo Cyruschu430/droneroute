@@ -11,6 +11,8 @@ import { sharedRoutes } from "./routes/shared.js";
 import { airspaceRoutes } from "./routes/airspace.js";
 import { adminRoutes } from "./routes/admin.js";
 import { preferencesRoutes } from "./routes/preferences.js";
+import { terrainRoutes } from "./routes/terrain.js";
+import { weatherRoutes } from "./routes/weather.js";
 import { globalLimiter } from "./middleware/rateLimit.js";
 import { resolveDefaultMapView } from "./lib/config.js";
 
@@ -64,6 +66,8 @@ app.use("/api/kmz", kmzRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/preferences", preferencesRoutes);
 app.use("/api/airspace", airspaceRoutes);
+app.use("/api", terrainRoutes);
+app.use("/api", weatherRoutes);
 app.use("/api", sharedRoutes);
 
 // Health check
@@ -79,6 +83,7 @@ app.get("/api/config", (_req, res) => {
     googleClientId: selfHosted ? undefined : process.env.GOOGLE_CLIENT_ID,
     mapboxToken: process.env.MAPBOX_TOKEN || "",
     defaultMapView: resolveDefaultMapView(),
+    open3dhkTilesetUrl: process.env.OPEN3DHK_TILESET_URL || "",
   });
 });
 

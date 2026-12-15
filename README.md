@@ -123,3 +123,12 @@ DroneRoute is an independent, community-driven project. It is not affiliated wit
 ## License
 
 MIT
+
+## Hong Kong build
+
+This fork runs without a Mapbox token: MapLibre GL with keyless LandsD 2D and Esri World Imagery basemaps, CAD eSUA Restricted Flying Zones (daily snapshot), LandSD 25 m DTM sampling, HKO + Open-Meteo weather, sun/daylight window, deliverable-driven planning (ortho / mesh / 3DGS / video) and Litchi CSV export.
+
+- Live: https://droneroute.cyruschu.com/
+- RFZ snapshot refresh (daily cron): `node packages/backend/scripts/refresh-cad-rfz.mjs` → `data/cad-rfz.geojson`
+- DTM conversion: `node packages/backend/scripts/dtm-to-bin.mjs <landsd.asc> data` → `data/dtm.json` + `data/dtm.f32`
+- Planner self-check: `npx tsx packages/frontend/src/lib/hkPlanner.check.ts`

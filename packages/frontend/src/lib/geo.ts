@@ -1,3 +1,4 @@
+import type { Geometry } from "geojson";
 import type {
   Waypoint,
   PointOfInterest,
@@ -248,7 +249,7 @@ export interface AirspaceWarning {
  * Handles Polygon and MultiPolygon. GeoJSON coordinates are [lng, lat],
  * so we swap them to [lat, lng] to match our convention.
  */
-function extractPolygons(geometry: GeoJSON.Geometry): [number, number][][] {
+function extractPolygons(geometry: Geometry): [number, number][][] {
   const rings: [number, number][][] = [];
   if (geometry.type === "Polygon") {
     rings.push(
@@ -274,7 +275,7 @@ export function getAirspaceWarnings(
     id: string;
     name: string;
     severity: "prohibited" | "restricted";
-    geometry: GeoJSON.Geometry;
+    geometry: Geometry;
   }[],
 ): AirspaceWarning[] {
   if (zones.length === 0 || waypoints.length === 0) return [];
