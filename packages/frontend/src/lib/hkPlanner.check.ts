@@ -11,7 +11,11 @@ import {
   build3dgsOrbit,
   hkCategoryForDrone,
   droneMaxWindMs,
+  bakeTerrainFollow,
+  computeOverlap,
+  estimateLineSpacing,
 } from "./hkPlanner";
+import { textToPdf } from "./pdf";
 import type { MissionConfig, Waypoint } from "@droneroute/shared";
 
 const m3 = SENSORS[1]; // 4/3" 20 MP
@@ -101,4 +105,41 @@ if (split.files.length !== 2) throw new Error(`expected 2 parts, got ${split.fil
 if (split.timeIntervalS !== 2) throw new Error(`expected 2 s clamp, got ${split.timeIntervalS}`);
 if (split.files[0].csv.trim().split("\n").length !== 100) throw new Error("part 1 should have 99 rows");
 
-console.log("hkPlanner self-check ✅ (GSD, spacing, 3DGS, compliance, Litchi CSV)");
+// Terrain-follow baking: wps AGL 50 at DEM 100 and 150, take-off DEM 100
+const baked = bakeTerrainFollow(wps, [100, 150]);
+if (!baked) throw new Error("bakeTerrainFollow returned null");
+if (baked[0].height !== 50 || baked[1].height !== 100)
+  throw new Error(`terrain bake wrong: ${baked.map((w) => w.height)}`);
+if (bakeTerrainFollow(wps, [null, null]) !== null) throw new Error("no coverage should return null");
+
+// Overlap: a 3-line synthetic lawnmower grid with 40 m spacing
+const gridLine: { latitude: number; longitude: number; height: number }[] = [];
+for (let line = 0; line < 3; line++) {
+  const lat = 22.3 + line * (40 / 110540);
+  const a = { latitude: lat, longitude: 114.17, height: 80 };
+  const b = { latitude: lat, longitude: 114.171, height: 80 };
+  if (line % 2 === 0) gridLine.push(a, b);
+  else gridLine.push(b, a);
+}
+const est = estimateLineSpacing(gridLine);
+if (!est || Math.abs(est.spacingM - 40) > 1.5 || est.lines !== 3)
+  throw new Error(`line spacing estimate wrong: ${JSON.stringify(est)}`);
+const s22 = SENSORS.find((x) => x.id === "m3-4-3-20")!;
+const ov = computeOverlap(gridLine, s22, 21.2)!;
+if (!ov || Math.abs(ov2(ov.sideOverlap) - 65) > 2)
+  throw new Error(`side overlap wrong: ${JSON.stringify(ov)}`);
+function ov2(n: number | null) { return Math.round((n ?? 0) * 100); }
+if (Math.abs(ov2(ov.forwardOverlap) - 75) > 2)
+  throw new Error(`forward overlap wrong: ${JSON.stringify(ov)}`);
+
+// PDF writer: valid header / EOF / xref offset
+const pdfBytes = textToPdf(["Mission brief", "A line with (parens) and CJK 測試", "x".repeat(200)]);
+let pdfText = "";
+for (const b of pdfBytes) pdfText += String.fromCharCode(b);
+if (!pdfText.startsWith("%PDF-1.4") || !pdfText.endsWith("%%EOF\n"))
+  throw new Error("PDF header/footer invalid");
+const sx = /startxref\n(\d+)/.exec(pdfText);
+if (!sx || pdfText.slice(Number(sx[1]), Number(sx[1]) + 4) !== "xref")
+  throw new Error("PDF xref offset invalid");
+
+console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, 3DGS, compliance, Litchi CSV, terrain bake, PDF)");

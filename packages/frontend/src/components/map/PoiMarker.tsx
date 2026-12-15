@@ -2,6 +2,7 @@ import { useMissionStore } from "@/store/missionStore";
 import type { PointOfInterest } from "@droneroute/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Marker3D } from "./Marker3D";
+import { poiGlyph } from "@/lib/poiIcons";
 
 interface PoiMarkerProps {
   poi: PointOfInterest;
@@ -96,7 +97,16 @@ export function PoiMarker({ poi, is3D }: PoiMarkerProps) {
           clipPath: "polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)",
         }}
       >
-        &#x25CE;
+        {poi.icon?.startsWith("data:") ? (
+          <img
+            src={poi.icon}
+            alt=""
+            draggable={false}
+            style={{ width: 18, height: 18, objectFit: "contain" }}
+          />
+        ) : (
+          <span style={{ fontSize: 12, lineHeight: 1 }}>{poiGlyph(poi.icon)}</span>
+        )}
       </div>
     </Marker3D>
   );

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { api } from "@/lib/api";
 import { useMissionStore } from "@/store/missionStore";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,11 @@ import {
   type SensorSpec,
 } from "@/lib/hkPlanner";
 import type { OrbitParams, GridParams } from "@/lib/templates";
+import {
+  terrainFollowEnabled,
+  setTerrainFollowEnabled,
+  applyTerrainFollow,
+} from "@/lib/terrain";
 
 /**
  * Deliverable-driven planning helper rendered inside the template config
@@ -62,6 +68,55 @@ export function GuidedPanel({
   const [fwdPct, setFwdPct] = useState(Math.round(compatible.forwardOverlap * 100));
   const [sidePct, setSidePct] = useState(Math.round(compatible.sideOverlap * 100));
   const [points, setPoints] = useState(12);
+  const [terrainFollow, setTerrainFollow] = useState(terrainFollowEnabled());
+  const [aiText, setAiText] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProposal, setAiProposal] = useState<{
+    reply: string;
+    deliverable: Deliverable;
+    altitudeM: number;
+    forwardOverlapPct: number;
+    sideOverlapPct: number;
+    terrainFollow: boolean;
+    engine: string;
+  } | null>(null);
+
+  const askAssistant = async () => {
+    setAiBusy(true);
+    try {
+      const res = await api.post<{
+        reply: string;
+        deliverable: Deliverable;
+        altitudeM: number;
+        forwardOverlapPct: number;
+        sideOverlapPct: number;
+        terrainFollow: boolean;
+        engine: string;
+      }>("/assistant/plan", {
+        text: aiText,
+        kind,
+        sensorLabel: sensor.label,
+        altitudeM: altitude,
+      });
+      setAiProposal(res);
+    } catch (e) {
+      toast.error(`Assistant unavailable: ${(e as Error).message}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const applyProposal = () => {
+    if (!aiProposal) return;
+    const p = deliverableFor(aiProposal.deliverable);
+    if (p.forTemplate === kind) pickDeliverable(aiProposal.deliverable);
+    setAltitude(aiProposal.altitudeM);
+    setFwdPct(aiProposal.forwardOverlapPct);
+    setSidePct(aiProposal.sideOverlapPct);
+    setTerrainFollow(aiProposal.terrainFollow);
+    setTerrainFollowEnabled(aiProposal.terrainFollow);
+    toast.success("AI suggestion applied — review and tune before applying");
+  };
 
   const plan = useMemo(
     () =>
@@ -106,10 +161,10 @@ export function GuidedPanel({
     );
   };
 
-  const make3dgs = () => {
+  const make3dgs = async () => {
     if (!orbitParams) return;
     rememberPlan();
-    const { waypoints, pois } = build3dgsOrbit({
+    let { waypoints, pois } = build3dgsOrbit({
       center: orbitParams.center,
       radiusM: orbitParams.radiusM,
       altitudeM: altitude,
@@ -118,6 +173,9 @@ export function GuidedPanel({
       speedMs: preset.speedMs,
       clockwise: orbitParams.clockwise,
     });
+    if (terrainFollow) {
+      waypoints = await applyTerrainFollow(waypoints);
+    }
     appendWaypoints(waypoints, pois);
     setConfig({ autoFlightSpeed: preset.speedMs });
     toast.success(`3DGS rings added: ${waypoints.length} waypoints at ${preset.speedMs} m/s`);
@@ -142,6 +200,49 @@ export function GuidedPanel({
         <Badge variant="secondary" className="text-[10px]">
           {sensorId === "custom" ? "custom" : "sensor"}
         </Badge>
+      </div>
+
+      {/* AI assistant (human in the loop: proposes only, pilot applies) */}
+      <div className="rounded border border-sky-500/25 bg-sky-500/5 p-2 space-y-1.5">
+        <Label className="text-[10px] text-sky-300">AI assistant — describe the job</Label>
+        <div className="flex gap-1">
+          <input
+            className="flex-1 h-7 text-xs rounded border border-border bg-background px-1.5"
+            placeholder="e.g. 幫呢個山坡做 3DGS / 影正射圖做地圖"
+            value={aiText}
+            onChange={(e) => setAiText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !aiBusy) void askAssistant();
+            }}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs"
+            disabled={aiBusy}
+            onClick={() => void askAssistant()}
+          >
+            {aiBusy ? "…" : "Plan"}
+          </Button>
+        </div>
+        {aiProposal && (
+          <div className="text-[10px] space-y-1">
+            <p className="text-foreground/90">{aiProposal.reply}</p>
+            <div className="flex flex-wrap gap-1">
+              <Badge variant="secondary" className="text-[10px]">{aiProposal.deliverable}</Badge>
+              <Badge variant="secondary" className="text-[10px]">{aiProposal.altitudeM} m</Badge>
+              <Badge variant="secondary" className="text-[10px]">fwd {aiProposal.forwardOverlapPct}%</Badge>
+              <Badge variant="secondary" className="text-[10px]">side {aiProposal.sideOverlapPct}%</Badge>
+              {aiProposal.terrainFollow && (
+                <Badge variant="secondary" className="text-[10px]">DTM follow</Badge>
+              )}
+              <span className="text-muted-foreground self-center">{aiProposal.engine}</span>
+            </div>
+            <Button size="sm" variant="outline" className="h-7 text-xs w-full" onClick={applyProposal}>
+              Apply suggestion (you can still tweak)
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -265,6 +366,19 @@ export function GuidedPanel({
           Gimbal: <b className="text-foreground">{compatible.gimbalPitch}°</b> · Trigger: <b className="text-foreground">{compatible.trigger}</b>
         </span>
       </div>
+
+      <label className="flex items-center gap-1.5 text-[10px] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={terrainFollow}
+          onChange={(e) => {
+            setTerrainFollow(e.target.checked);
+            setTerrainFollowEnabled(e.target.checked);
+          }}
+          className="rounded"
+        />
+        Terrain follow with HK DTM (bake heights relative to take-off)
+      </label>
 
       <ul className="text-[10px] text-muted-foreground list-disc pl-4 space-y-0.5">
         {compatible.notes.map((n) => (

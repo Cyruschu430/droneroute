@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useMissionStore } from "@/store/missionStore";
+import { POI_ICONS, poiGlyph } from "@/lib/poiIcons";
+import { toast } from "sonner";
 
 export function PoiList() {
   const { pois, selectedPoiId, selectPoi, removePoi, updatePoi } =
@@ -61,7 +63,11 @@ export function PoiList() {
               }`}
               onClick={() => selectPoi(isSelected ? null : poi.id)}
             >
-              <Crosshair className="h-3 w-3 text-amber-400 shrink-0" />
+{poi.icon?.startsWith("data:") ? (
+                <img src={poi.icon} alt="" className="h-4 w-4 object-contain shrink-0" />
+              ) : (
+                <span className="text-[13px] leading-none shrink-0">{poiGlyph(poi.icon)}</span>
+              )}
               <div className="flex-1 min-w-0">
                 {isRenaming ? (
                   <input
@@ -135,6 +141,48 @@ export function PoiList() {
                     max={500}
                     className="h-7 text-xs"
                   />
+                </div>
+                <div>
+                  <Label className="text-xs">Icon</Label>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {POI_ICONS.map((ic) => (
+                      <button
+                        key={ic.key}
+                        type="button"
+                        title={ic.label}
+                        onClick={() => updatePoi(poi.id, { icon: ic.key })}
+                        className={`h-7 w-7 rounded border text-sm leading-none ${
+                          poi.icon === ic.key
+                            ? "border-amber-400 bg-amber-500/20"
+                            : "border-border hover:bg-secondary"
+                        }`}
+                      >
+                        {ic.glyph}
+                      </button>
+                    ))}
+                    <label className="h-7 px-2 rounded border border-border text-[10px] cursor-pointer flex items-center hover:bg-secondary gap-1">
+                      Upload…
+                      <input
+                        type="file"
+                        accept="image/png,image/svg+xml,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          if (f.size > 256 * 1024) {
+                            toast.warning("Icon image must be under 256 KB");
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            updatePoi(poi.id, { icon: String(reader.result) });
+                            toast.success("Custom POI icon set");
+                          };
+                          reader.readAsDataURL(f);
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
             )}

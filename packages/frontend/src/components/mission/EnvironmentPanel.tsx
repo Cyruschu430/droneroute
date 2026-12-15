@@ -4,6 +4,17 @@ import { api } from "@/lib/api";
 import { useMissionStore } from "@/store/missionStore";
 import { droneMaxWindMs } from "@/lib/hkPlanner";
 
+interface SupNotice {
+  docRef: string;
+  title: string;
+  lastUpdate?: string;
+  url?: string | null;
+}
+interface SupResp {
+  notices?: SupNotice[];
+  fetchedAt?: string | null;
+}
+
 const HK_FALLBACK: [number, number] = [22.351, 114.150];
 
 interface WeatherResp {
@@ -61,6 +72,7 @@ export function EnvironmentPanel() {
   const [data, setData] = useState<WeatherResp | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sup, setSup] = useState<SupResp | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -74,6 +86,10 @@ export function EnvironmentPanel() {
 
   useEffect(() => {
     load();
+    api
+      .get<SupResp>("/airspace/notices")
+      .then(setSup)
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0].toFixed(2), center[1].toFixed(2)]);
 
@@ -135,6 +151,31 @@ export function EnvironmentPanel() {
           Golden hour {fmtTime(times.goldenHour)} – {fmtTime(times.sunset)}
         </div>
       </div>
+
+      {/* Temporary airspace notices (HKAIP AIP SUP) */}
+      {sup && (sup.notices?.length ?? 0) > 0 && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+            AIP SUP — temporary restrictions
+          </div>
+          {sup.notices!.map((n) => (
+            <div key={n.docRef}>
+              <span className="font-medium">SUP {n.docRef}</span> {n.title}
+              {n.url && (
+                <>
+                  {" "}
+                  <a href={n.url} target="_blank" rel="noreferrer" className="text-amber-300 underline">
+                    PDF
+                  </a>
+                </>
+              )}
+            </div>
+          ))}
+          <div className="text-[9px] text-muted-foreground">
+            Temporary RFZ geometry is in the SUP PDF — check before flying.
+          </div>
+        </div>
+      )}
 
       {/* Weather */}
       <div className="rounded border border-border p-2 space-y-1">

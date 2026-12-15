@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { Source, Layer, Marker, useMap } from "react-map-gl/maplibre";
 import { useMissionStore } from "@/store/missionStore";
+import { terrainFollowEnabled, applyTerrainFollow } from "@/lib/terrain";
 import { TemplateConfigPanel } from "./TemplateConfigPanel";
 import { TemplatePreview } from "./TemplatePreview";
 import type {
@@ -259,9 +260,13 @@ export function TemplateDrawHandler() {
 
   if (!templateMode || templateMode === "pencil") return null;
 
-  const handleApply = () => {
+  const handleApply = async () => {
     if (preview) {
-      appendWaypoints(preview.waypoints, preview.pois);
+      let wps = preview.waypoints;
+      if (terrainFollowEnabled()) {
+        wps = await applyTerrainFollow(wps);
+      }
+      appendWaypoints(wps, preview.pois);
     }
     resetState();
   };

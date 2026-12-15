@@ -24,6 +24,7 @@ import {
   CloudSun,
   FileText,
   Box,
+  Ruler,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,8 @@ import { useAirspaceStore } from "@/store/airspaceStore";
 import { api } from "@/lib/api";
 import { getObstacleWarnings, getAirspaceWarnings } from "@/lib/geo";
 import { EnvironmentPanel } from "@/components/mission/EnvironmentPanel";
+import { OverlapPanel } from "@/components/mission/OverlapPanel";
+import { textToPdf } from "@/lib/pdf";
 import { Open3DPreview } from "@/components/map/Open3DPreview";
 import {
   hkComplianceFindings,
@@ -59,7 +62,7 @@ import {
   buildMissionBrief,
 } from "@/lib/hkPlanner";
 
-type SidebarSection = "waypoints" | "pois" | "obstacles" | "config" | "environment";
+type SidebarSection = "waypoints" | "pois" | "obstacles" | "config" | "environment" | "overlap";
 
 export default function App() {
   const {
@@ -88,6 +91,7 @@ export default function App() {
     obstacles: false,
     config: false,
     environment: false,
+    overlap: false,
   });
 
   const [saving, setSaving] = useState(false);
@@ -322,7 +326,18 @@ export default function App() {
       findings: hkFindings,
       planNotes,
     });
-    downloadText(`${(missionName || "mission").replace(/[^a-zA-Z0-9_-]/g, "_")}_brief.md`, md, "text/markdown");
+    const lines = md
+      .split("\n")
+      .map((l) => l.replace(/^#{1,6}\s*/, "").replace(/\*\*(.+?)\*\*/g, "$1"))
+      .map((l) => l.replace(/^- /, "\u2022 "));
+    const bytes = textToPdf(lines);
+    const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(missionName || "mission").replace(/[^a-zA-Z0-9_-]/g, "_")}_brief.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSave = async () => {
@@ -653,7 +668,7 @@ export default function App() {
             onClick={handleBrief}
             disabled={waypoints.length === 0}
             className="flex-1 text-[10px] h-7 px-1 gap-1"
-            title="Download the mission brief (Markdown)"
+            title="Download the mission brief (PDF)"
           >
             <FileText className="h-3 w-3" />
             Brief
@@ -746,6 +761,28 @@ export default function App() {
             {expandedSections.environment && (
               <div className="max-h-[46vh] overflow-y-auto section-expand p-2">
                 <EnvironmentPanel />
+              </div>
+            )}
+          </div>
+
+          {/* Overlap calculation section — TEAL accent */}
+          <div className="border-l-2 border-teal-500/70 bg-teal-500/[0.03]">
+            <button
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-teal-500/10 hover:bg-teal-500/15 text-teal-400"
+              onClick={() => toggleSection("overlap")}
+              title="Overlap calculation from the mission geometry"
+            >
+              {expandedSections.overlap ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronRight className="h-3 w-3" />
+              )}
+              <Ruler className="h-3 w-3" />
+              Overlap check
+            </button>
+            {expandedSections.overlap && (
+              <div className="max-h-[40vh] overflow-y-auto section-expand">
+                <OverlapPanel />
               </div>
             )}
           </div>

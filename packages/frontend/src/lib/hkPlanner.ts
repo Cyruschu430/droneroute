@@ -69,6 +69,15 @@ export const SENSORS: SensorSpec[] = [
     pxH: 3648,
   },
   {
+    id: "mini5-1-50",
+    label: "1\" 50 MP (Mini 5 Pro)",
+    sensorWmm: 13.2,
+    sensorHmm: 8.8,
+    focalMm: 8.8,
+    pxW: 8192,
+    pxH: 6144,
+  },
+  {
     id: "small-1-2.3-12",
     label: "1/2.3\" 12 MP (Mini 2, Mavic 2 Zoom, …)",
     sensorWmm: 6.17,
@@ -79,14 +88,62 @@ export const SENSORS: SensorSpec[] = [
   },
 ];
 
-/** Default sensor for the DroneRoute model list (droneEnumValue). */
+/** Sensor table id → spec. */
+export function sensorById(id: string | undefined): SensorSpec | null {
+  if (!id) return null;
+  return SENSORS.find((s) => s.id === id) ?? null;
+}
+
+/** Default sensor for a model (droneEnumValue / droneSubEnumValue). */
 export function defaultSensorForDrone(
   droneEnumValue: number,
   droneSubEnumValue: number,
 ): SensorSpec | null {
-  void droneSubEnumValue;
-  if (droneEnumValue === 100) return SENSORS[0]; // Mini 4 Pro
-  if (droneEnumValue === 77) return SENSORS[1]; // Mavic 3E / 3T / 3M
+  const mini = SENSORS[0]; // 1/1.3" 48 MP
+  const m3 = SENSORS[1]; // 4/3" 20 MP
+  const air2s = SENSORS[2];
+  const p4 = SENSORS[3];
+  const m2pro = SENSORS[4];
+  const mini5 = SENSORS.find((s) => s.id === "mini5-1-50")!;
+  const small = SENSORS.find((s) => s.id === "small-1-2.3-12")!;
+  if (droneEnumValue === 100) {
+    switch (droneSubEnumValue) {
+      case 0:
+      case 2:
+      case 6: // Mini 4 Pro, Mini 3, Lito X1
+        return mini;
+      case 1:
+      case 3:
+      case 4: // Mini 2 SE, Mini 2, Mini 4K
+        return small;
+      case 5:
+        return mini5;
+      default:
+        return null;
+    }
+  }
+  if (droneEnumValue === 77) {
+    switch (droneSubEnumValue) {
+      case 0:
+      case 1:
+      case 2:
+      case 3:
+      case 4: // M3E/3T/3M + consumer Mavic 3/3 Pro
+        return m3;
+      case 6: // Air 3
+        return mini;
+      case 8:
+        return air2s;
+      case 9:
+        return m2pro;
+      case 10:
+        return small;
+      case 11:
+        return p4;
+      default:
+        return null;
+    }
+  }
   return null;
 }
 
@@ -471,6 +528,172 @@ export function hkComplianceFindings(
     });
   }
   return out;
+}
+
+
+
+// ── Overlap check (from actual mission geometry) ─────────
+
+export interface OverlapResult {
+  altitudeM: number;
+  gsdCmPx: number;
+  footprintWM: number;
+  footprintHM: number;
+  alongSpacingM: number;
+  lineSpacingM: number | null;
+  forwardOverlap: number | null;
+  sideOverlap: number | null;
+  headingDeg: number | null;
+  lines: number;
+  notes: string[];
+}
+
+const M_PER_DEG_LNG_EQ = 111320;
+
+/**
+ * Estimate the spacing between parallel flight lines from the waypoints.
+ * Takes segments whose bearing is within 12° of the dominant (length-weighted)
+ * heading, projects their midpoints onto the perpendicular axis and returns
+ * the median gap between distinct lines.
+ */
+export function estimateLineSpacing(waypoints: { latitude: number; longitude: number }[]): {
+  spacingM: number;
+  headingDeg: number;
+  lines: number;
+} | null {
+  if (waypoints.length < 3) return null;
+  const lat0 = waypoints[0].latitude;
+  const toXY = (lat: number, lng: number): [number, number] => [
+    (lng - waypoints[0].longitude) * M_PER_DEG_LNG_EQ * Math.cos(rad(lat0)),
+    (lat - lat0) * M_PER_DEG_LAT,
+  ];
+  type Seg = { heading: number; len: number; mx: number; my: number };
+  const segs: Seg[] = [];
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const [ax, ay] = toXY(waypoints[i].latitude, waypoints[i].longitude);
+    const [bx, by] = toXY(waypoints[i + 1].latitude, waypoints[i + 1].longitude);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) continue;
+    let h = (deg(Math.atan2(dx, dy)) + 360) % 360; // bearing, 0 = north
+    if (h >= 180) h -= 180; // undirected line orientation
+    segs.push({ heading: h, len, mx: (ax + bx) / 2, my: (ay + by) / 2 });
+  }
+  if (segs.length === 0) return null;
+  // Dominant heading = highest total length in 10° bins (undirected).
+  const bins = new Map<number, number>();
+  for (const seg of segs) {
+    const b = Math.round(seg.heading / 10) * 10;
+    bins.set(b, (bins.get(b) ?? 0) + seg.len);
+  }
+  let domBin = 0;
+  let domLen = -1;
+  for (const [b, l] of bins) {
+    if (l > domLen) {
+      domLen = l;
+      domBin = b;
+    }
+  }
+  const domSegs = segs.filter((s) => {
+    const d = Math.abs(((s.heading - domBin + 90 + 180) % 180) - 90);
+    return d <= 12;
+  });
+  if (domSegs.length < 2) return null;
+  const headingRad = rad(domBin);
+  // Unit normal (perpendicular) to the dominant heading.
+  const nx = Math.cos(headingRad);
+  const ny = -Math.sin(headingRad);
+  const offsets = domSegs
+    .map((s) => s.mx * nx + s.my * ny)
+    .sort((a, b) => a - b);
+  // Cluster offsets closer than 2 m into line centres.
+  const centres: number[] = [];
+  let sum = offsets[0];
+  let n = 1;
+  for (let i = 1; i < offsets.length; i++) {
+    if (offsets[i] - offsets[i - 1] <= 2) {
+      sum += offsets[i];
+      n++;
+    } else {
+      centres.push(sum / n);
+      sum = offsets[i];
+      n = 1;
+    }
+  }
+  centres.push(sum / n);
+  if (centres.length < 2) return null;
+  const gaps: number[] = [];
+  for (let i = 1; i < centres.length; i++) gaps.push(centres[i] - centres[i - 1]);
+  gaps.sort((a, b) => a - b);
+  const mid = Math.floor(gaps.length / 2);
+  const spacingM = gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
+  return { spacingM, headingDeg: domBin, lines: centres.length };
+}
+
+/** Achieved overlaps for the current mission (interval from the plan). */
+export function computeOverlap(
+  waypoints: { latitude: number; longitude: number; height: number }[],
+  sensor: SensorSpec,
+  intervalM: number,
+): OverlapResult | null {
+  if (waypoints.length < 2) return null;
+  const heights = waypoints.map((w) => w.height).sort((a, b) => a - b);
+  const altitudeM = heights[Math.floor(heights.length / 2)];
+  if (!(altitudeM > 0)) return null;
+  const fpW = (sensor.sensorWmm / sensor.focalMm) * altitudeM;
+  const fpH = (sensor.sensorHmm / sensor.focalMm) * altitudeM;
+  const gsdCmPx =
+    (sensor.sensorWmm / sensor.pxW) * ((altitudeM * 1000) / sensor.focalMm) / 10;
+  const lines = estimateLineSpacing(waypoints);
+  const notes: string[] = [];
+  const alongSpacingM = intervalM > 0 ? intervalM : fpH * 0.25;
+  if (!(intervalM > 0)) notes.push("No photo interval saved — using a 75 % forward overlap assumption.");
+  const forwardOverlap = Math.max(-1, Math.min(1, 1 - alongSpacingM / fpH));
+  const sideOverlap =
+    lines != null ? Math.max(-1, Math.min(1, 1 - lines.spacingM / fpW)) : null;
+  if (lines == null) notes.push("Could not detect parallel flight lines for a side-overlap estimate (need a grid mission).");
+  if (forwardOverlap < 0.6) notes.push("Forward overlap below 60 % — expect gaps in the ortho/point cloud.");
+  if (sideOverlap != null && sideOverlap < 0.5) notes.push("Side overlap below 50 % — add flight lines.");
+  return {
+    altitudeM,
+    gsdCmPx,
+    footprintWM: fpW,
+    footprintHM: fpH,
+    alongSpacingM,
+    lineSpacingM: lines?.spacingM ?? null,
+    forwardOverlap,
+    sideOverlap,
+    headingDeg: lines?.headingDeg ?? null,
+    lines: lines?.lines ?? 0,
+    notes,
+  };
+}
+
+// ── HK DTM terrain-follow baking ─────────────────────────
+
+/**
+ * Bake DTM terrain follow into waypoint heights. Each waypoint's current
+ * height is treated as its target AGL; the result is altitude relative to the
+ * take-off point (Litchi altitudemode 0 / relativeToStartPoint):
+ *   height = DEM(wp) + AGL − DEM(takeoff)
+ * Returns null when the raster has no coverage for any waypoint.
+ */
+export function bakeTerrainFollow<
+  T extends { latitude: number; longitude: number; height: number; useGlobalHeight?: boolean },
+>(waypoints: T[], elevations: (number | null)[]): T[] | null {
+  const ref = elevations.find((v) => v != null);
+  if (ref == null) return null;
+  return waypoints.map((wp, i) => {
+    const g = elevations[i];
+    if (g == null) return wp;
+    const agl = wp.height;
+    return {
+      ...wp,
+      height: Math.max(5, Math.round((g + agl - ref) * 10) / 10),
+      useGlobalHeight: false,
+    };
+  });
 }
 
 // ── Mission brief ────────────────────────────────────────

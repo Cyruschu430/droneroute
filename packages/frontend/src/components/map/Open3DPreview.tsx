@@ -7,6 +7,7 @@ declare global {
   interface Window {
     // Cesium is loaded on demand from the CDN
     Cesium?: any;
+    CESIUM_BASE_URL?: string;
   }
 }
 
@@ -14,6 +15,8 @@ const CESIUM_VERSION = "1.116";
 const CESIUM_BASE = `https://cesium.com/downloads/cesiumjs/releases/${CESIUM_VERSION}/Build/Cesium/`;
 
 function loadCesium(): Promise<any> {
+  // Cesium needs its base URL for the worker/asset scripts.
+  if (!window.CESIUM_BASE_URL) window.CESIUM_BASE_URL = CESIUM_BASE;
   if (window.Cesium) return Promise.resolve(window.Cesium);
   return new Promise((resolve, reject) => {
     if (!document.querySelector("link[data-cesium]")) {
@@ -75,7 +78,9 @@ export function Open3DPreview({ onClose }: { onClose: () => void }) {
           infoBox: false,
         });
         viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b1220");
-        const tileset = await Cesium.Cesium3DTileset.fromUrl(tilesetUrl);
+        const tileset = await Cesium.Cesium3DTileset.fromUrl(tilesetUrl, {
+          maximumScreenSpaceError: 24,
+        });
         if (cancelled) return;
         viewer.scene.primitives.add(tileset);
 
@@ -91,9 +96,13 @@ export function Open3DPreview({ onClose }: { onClose: () => void }) {
               material: Cesium.Color.CYAN,
             },
           });
-          await viewer.zoomTo(viewer.entities);
+          viewer.zoomTo(viewer.entities).catch(() => undefined);
         } else {
-          await viewer.zoomTo(tileset);
+          // Explicit HK framing (zoomTo(tileset) can pend while tiles stream).
+          viewer.camera.setView({
+            destination: Cesium.Cartesian3.fromDegrees(114.17, 22.32, 4000),
+            orientation: { heading: 0, pitch: Cesium.Math.toRadians(-55), roll: 0 },
+          });
         }
         setStatus("ready");
       } catch (e) {

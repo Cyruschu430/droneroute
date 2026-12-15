@@ -1,7 +1,8 @@
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState, useCallback, useEffect, useMemo } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMissionStore } from "@/store/missionStore";
 import type { SelectionMode } from "@/store/missionStore";
+import { sampleTerrain } from "@/lib/terrain";
 
 const GRAPH_HEIGHT = 100;
 const PAD_TOP = 14;
@@ -16,8 +17,15 @@ const MIN_SPACING = 44;
 
 const LS_KEY = "elevationChartOpen";
 
+interface TerrainSample {
+  /** Fractional waypoint position (i + t along leg i→i+1). */
+  f: number;
+  elev: number | null;
+}
+
 export function ElevationGraph() {
   const waypoints = useMissionStore((s) => s.waypoints);
+  const config = useMissionStore((s) => s.config);
   const selectedIndices = useMissionStore((s) => s.selectedWaypointIndices);
   const updateWaypoint = useMissionStore((s) => s.updateWaypoint);
   const selectWaypoint = useMissionStore((s) => s.selectWaypoint);
@@ -36,6 +44,7 @@ export function ElevationGraph() {
   const [expanded, setExpanded] = useState(
     () => localStorage.getItem(LS_KEY) !== "false",
   );
+  const [profile, setProfile] = useState<TerrainSample[] | null>(null);
 
   const toggleExpanded = useCallback(() => {
     setExpanded((prev) => {
@@ -58,6 +67,84 @@ export function ElevationGraph() {
     return () => ro.disconnect();
   }, []);
 
+  // Terrain profile along the route (HK DTM via /api/terrain)
+  const coordKey = waypoints
+    .map((w) => `${w.latitude.toFixed(5)},${w.longitude.toFixed(5)}`)
+    .join(";");
+  useEffect(() => {
+    if (waypoints.length < 2) {
+      setProfile(null);
+      return;
+    }
+    let cancelled = false;
+    const legD: number[] = [];
+    let total = 0;
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const d = Math.hypot(
+        (waypoints[i + 1].latitude - waypoints[i].latitude) * 110540,
+        (waypoints[i + 1].longitude - waypoints[i].longitude) *
+          111320 *
+          Math.cos((waypoints[i].latitude * Math.PI) / 180),
+      );
+      legD.push(d);
+      total += d;
+    }
+    const target = Math.max(total / 140, 1);
+    const pts: [number, number][] = [];
+    const fs: number[] = [];
+    for (let i = 0; i < legD.length; i++) {
+      const k = Math.max(1, Math.min(12, Math.round(legD[i] / target)));
+      const a = waypoints[i];
+      const b = waypoints[i + 1];
+      for (let j = 0; j <= k; j++) {
+        const t = j / k;
+        fs.push(i + t);
+        pts.push([
+          a.latitude + (b.latitude - a.latitude) * t,
+          a.longitude + (b.longitude - a.longitude) * t,
+        ]);
+      }
+    }
+    sampleTerrain(pts)
+      .then((elevs) => {
+        if (cancelled) return;
+        setProfile(fs.map((f, idx) => ({ f, elev: elevs[idx] })));
+      })
+      .catch(() => {
+        if (!cancelled) setProfile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coordKey]);
+
+  const terrainReady = !!profile && profile.some((p) => p.elev != null);
+
+  // Ground elevation at each waypoint + absolute flight altitude per waypoint
+  const { groundAtWp, absAlt, offsets } = useMemo(() => {
+    const g: (number | null)[] = waypoints.map(() => null);
+    if (terrainReady && profile) {
+      for (const p of profile) {
+        const r = Math.round(p.f);
+        if (Math.abs(p.f - r) < 1e-6 && p.elev != null) g[r] = p.elev;
+      }
+    }
+    const takeoff = g.find((v) => v != null) ?? null;
+    const mode = config.heightMode;
+    const offs = waypoints.map((wp, i) => {
+      if (!terrainReady) return 0;
+      if (mode === "EGM96") return 0;
+      if (mode === "aboveGroundLevel") return g[i] ?? takeoff ?? 0;
+      return takeoff ?? g[i] ?? 0; // relativeToStartPoint
+    });
+    return {
+      groundAtWp: g,
+      offsets: offs,
+      absAlt: waypoints.map((wp, i) => wp.height + offs[i]),
+    };
+  }, [waypoints, profile, terrainReady, config.heightMode]);
+
   // SVG width: ensure minimum spacing between waypoints
   const effectiveWidth = containerWidth || 320;
   const neededWidth =
@@ -69,13 +156,16 @@ export function ElevationGraph() {
   const plotW = svgWidth - PAD_LEFT - PAD_RIGHT;
   const plotH = GRAPH_HEIGHT - PAD_TOP - PAD_BOTTOM;
 
-  // Compute Y scale
-  const heights = waypoints.map((wp) => wp.height);
-  const rawMin = Math.min(...heights);
-  const rawMax = Math.max(...heights);
+  // Y scale (absolute altitudes when DTM is available)
+  const yVals = [...absAlt];
+  if (terrainReady && profile) {
+    for (const p of profile) if (p.elev != null) yVals.push(p.elev);
+  }
+  const rawMin = Math.min(...yVals);
+  const rawMax = Math.max(...yVals);
   const spread = rawMax - rawMin;
-  const yPad = Math.max(spread * 0.25, 10);
-  const yMin = Math.max(0, Math.floor(rawMin - yPad));
+  const yPad = Math.max(spread * 0.2, 8);
+  const yMin = Math.floor(rawMin - yPad);
   const yMax = Math.ceil(rawMax + yPad);
 
   const toX = useCallback(
@@ -94,11 +184,10 @@ export function ElevationGraph() {
     [yMin, yMax, plotH],
   );
 
-  const fromY = useCallback(
+  const fromYAbs = useCallback(
     (py: number) => {
       if (yMax === yMin) return rawMin;
-      const h = yMin + ((PAD_TOP + plotH - py) / plotH) * (yMax - yMin);
-      return Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, h)));
+      return yMin + ((PAD_TOP + plotH - py) / plotH) * (yMax - yMin);
     },
     [yMin, yMax, plotH, rawMin],
   );
@@ -128,7 +217,6 @@ export function ElevationGraph() {
       const svg = svgRef.current;
       if (!svg) return;
 
-      // Check if pointer moved enough to be a drag
       if (pointerStart.current && !didDrag.current) {
         const dx = e.clientX - pointerStart.current.x;
         const dy = e.clientY - pointerStart.current.y;
@@ -138,16 +226,20 @@ export function ElevationGraph() {
 
       const rect = svg.getBoundingClientRect();
       const py = e.clientY - rect.top;
-      const newHeight = fromY(py);
+      const wi = waypoints.findIndex((w) => w.index === draggingIndex);
+      if (wi < 0) return;
+      const abs = fromYAbs(py) - offsets[wi];
+      const newHeight = Math.round(
+        Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, abs)),
+      );
       updateWaypoint(draggingIndex, { height: newHeight });
     },
-    [draggingIndex, fromY, updateWaypoint],
+    [draggingIndex, fromYAbs, offsets, waypoints, updateWaypoint],
   );
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent) => {
       if (draggingIndex !== null && pointerStart.current && !didDrag.current) {
-        // This was a click, not a drag — select the waypoint
         const nativeEvent = e.nativeEvent;
         let mode: SelectionMode = "replace";
         if (nativeEvent.ctrlKey || nativeEvent.metaKey) {
@@ -185,24 +277,43 @@ export function ElevationGraph() {
           ) : (
             <ChevronRight className="h-3 w-3" />
           )}
-          Elevation chart
+          Elevation profile
         </button>
         {expanded && (
           <div className="px-3 py-4 text-[10px] text-muted-foreground text-center">
-            Add waypoints to see elevation profile
+            Add waypoints to see the elevation profile
           </div>
         )}
       </div>
     );
   }
 
+  // Terrain paths (ground surface along the route)
+  let terrainLine = "";
+  let terrainArea = "";
+  if (terrainReady && profile) {
+    const segs: string[] = [];
+    profile.forEach((p) => {
+      if (p.elev == null) return;
+      const x = toX(p.f);
+      const y = toY(p.elev);
+      segs.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    });
+    if (segs.length > 1) {
+      terrainLine = `M ${segs.join(" L ")}`;
+      const first = segs[0].split(",")[0];
+      const last = segs[segs.length - 1].split(",")[0];
+      terrainArea = `${terrainLine} L ${last},${PAD_TOP + plotH} L ${first},${PAD_TOP + plotH} Z`;
+    }
+  }
+
   // Compute edge-to-edge line segments between circles
   const edgeSegments: { x1: number; y1: number; x2: number; y2: number }[] = [];
   for (let i = 0; i < waypoints.length - 1; i++) {
     const ax = toX(i);
-    const ay = toY(waypoints[i].height);
+    const ay = toY(absAlt[i]);
     const bx = toX(i + 1);
-    const by = toY(waypoints[i + 1].height);
+    const by = toY(absAlt[i + 1]);
     const dx = bx - ax;
     const dy = by - ay;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -237,7 +348,18 @@ export function ElevationGraph() {
         ) : (
           <ChevronRight className="h-3 w-3" />
         )}
-        Elevation chart
+        Elevation profile
+        {terrainReady && expanded && (
+          <span className="ml-auto flex items-center gap-2 normal-case tracking-normal font-normal text-[9px] text-zinc-500">
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-0.5 bg-blue-400" /> flight
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-3 h-2 bg-lime-500/40 border-t border-lime-400" />
+              terrain (HK DTM)
+            </span>
+          </span>
+        )}
       </button>
 
       {/* Collapsible body */}
@@ -261,7 +383,6 @@ export function ElevationGraph() {
             {/* Full-pane background grid */}
             {(() => {
               const lines = [];
-              // Horizontal grid lines
               const hCount = 5;
               for (let i = 0; i <= hCount; i++) {
                 const y = (i / hCount) * GRAPH_HEIGHT;
@@ -278,7 +399,6 @@ export function ElevationGraph() {
                   />,
                 );
               }
-              // Vertical grid lines (every ~40px)
               const vStep = 40;
               for (let x = 0; x <= svgWidth; x += vStep) {
                 lines.push(
@@ -296,6 +416,19 @@ export function ElevationGraph() {
               }
               return lines;
             })()}
+
+            {/* Ground elevation (HK DTM) */}
+            {terrainReady && terrainLine && (
+              <>
+                <path d={terrainArea} fill="#65a30d" fillOpacity={0.3} />
+                <path
+                  d={terrainLine}
+                  fill="none"
+                  stroke="#a3e635"
+                  strokeWidth={1.5}
+                />
+              </>
+            )}
 
             {/* Edge-to-edge dotted line segments between circles */}
             {edgeSegments.map((seg, i) => (
@@ -316,14 +449,18 @@ export function ElevationGraph() {
             {/* Nodes */}
             {waypoints.map((wp, i) => {
               const cx = toX(i);
-              const cy = toY(wp.height);
+              const cy = toY(absAlt[i]);
               const isSelected = selectedIndices.has(wp.index);
               const isDragging = draggingIndex === wp.index;
               const r = isDragging ? CIRCLE_RADIUS_ACTIVE : CIRCLE_RADIUS;
 
               return (
                 <g key={wp.index}>
-                  <title>Drag to adjust altitude</title>
+                  <title>
+                    {terrainReady && groundAtWp[i] != null
+                      ? `Ground ${groundAtWp[i]!.toFixed(0)} m · drag to adjust altitude`
+                      : "Drag to adjust altitude"}
+                  </title>
                   <circle
                     cx={cx}
                     cy={cy}

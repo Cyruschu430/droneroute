@@ -339,6 +339,16 @@ export function MapView() {
     (s) => s.selectedWaypointIndices,
   );
   const addWaypoint = useMissionStore((s) => s.addWaypoint);
+  // Dense survey grids can be 200+ waypoints — decimate markers (selected
+  // waypoints are always kept) so the map stays readable. ponytail: 300 is
+  // arbitrary; raise if markers matter more than frame rate.
+  const visibleWaypoints = useMemo(() => {
+    if (waypoints.length <= 300) return waypoints;
+    const step = Math.ceil(waypoints.length / 300);
+    return waypoints.filter(
+      (wp, i) => i % step === 0 || selectedWaypointIndices.has(wp.index),
+    );
+  }, [waypoints, selectedWaypointIndices]);
   const addPoi = useMissionStore((s) => s.addPoi);
   const addObstacle = useMissionStore((s) => s.addObstacle);
   const vizPrefs = usePreferencesStore((s) => s.preferences?.visualization);
@@ -413,7 +423,7 @@ export function MapView() {
         {obstacles.map((obstacle) => (
           <ObstaclePolygon key={obstacle.id} obstacle={obstacle} />
         ))}
-        {waypoints.map((wp) => (
+        {visibleWaypoints.map((wp) => (
           <WaypointMarker key={wp.index} waypoint={wp} is3D={is3D} />
         ))}
         {selectedWaypointIndices.size === 1 &&

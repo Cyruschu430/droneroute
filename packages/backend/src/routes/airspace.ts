@@ -1,4 +1,6 @@
 import { Router } from "express";
+import fs from "fs";
+import path from "path";
 import { fetchZones, listProviders } from "../services/airspace/index.js";
 import { airspaceLimiter } from "../middleware/rateLimit.js";
 
@@ -60,4 +62,22 @@ airspaceRoutes.get("/zones", airspaceLimiter, async (req, res) => {
  */
 airspaceRoutes.get("/providers", (_req, res) => {
   res.json({ providers: listProviders() });
+});
+
+/**
+ * GET /api/airspace/notices
+ *
+ * Current HKAIP AIP SUP notices that mention drones / RFP / RFZ (snapshot
+ * written daily by scripts/refresh-aip-sup.mjs). Temporary RFZ geometry is
+ * not in this file — it only tells the pilot to read the SUP PDF.
+ */
+airspaceRoutes.get("/notices", (_req, res) => {
+  const file =
+    process.env.AIP_SUP_PATH || path.resolve(process.cwd(), "data/aip-sup.json");
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    res.json(data);
+  } catch {
+    res.json({ notices: [], fetchedAt: null });
+  }
 });

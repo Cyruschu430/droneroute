@@ -45,6 +45,15 @@ export function ObstaclePolygon({ obstacle }: ObstaclePolygonProps) {
   }, [isSelected, obstacle.vertices]);
 
   const sourceId = `obstacle-${obstacle.id}`;
+  const label = (obstacle.description?.trim() || obstacle.name || "").slice(0, 60);
+  const centroid = useMemo(() => {
+    if (obstacle.vertices.length === 0) return null;
+    const n = obstacle.vertices.length;
+    return [
+      obstacle.vertices.reduce((a, v) => a + v[0], 0) / n,
+      obstacle.vertices.reduce((a, v) => a + v[1], 0) / n,
+    ] as [number, number];
+  }, [obstacle.vertices]);
 
   return (
     <>
@@ -68,6 +77,33 @@ export function ObstaclePolygon({ obstacle }: ObstaclePolygonProps) {
           }}
         />
       </Source>
+
+      {/* Label with dark halo so it stays readable on any basemap */}
+      {label && centroid && (
+        <Marker
+          longitude={centroid[1]}
+          latitude={centroid[0]}
+          anchor="center"
+          style={{ pointerEvents: "none" }}
+        >
+          <div
+            style={{
+              color: "#fff",
+              fontSize: 11,
+              fontWeight: 600,
+              letterSpacing: 0.2,
+              whiteSpace: "nowrap",
+              maxWidth: 220,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              textShadow:
+                "0 0 3px #000, 0 0 6px #000, 1px 1px 2px #000, -1px -1px 2px #000",
+            }}
+          >
+            {label}
+          </div>
+        </Marker>
+      )}
 
       {/* Vertex handles (draggable markers when selected) */}
       {isSelected &&

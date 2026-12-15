@@ -13,6 +13,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { preferencesRoutes } from "./routes/preferences.js";
 import { terrainRoutes } from "./routes/terrain.js";
 import { weatherRoutes } from "./routes/weather.js";
+import { assistantRoutes } from "./routes/assistant.js";
 import { globalLimiter } from "./middleware/rateLimit.js";
 import { resolveDefaultMapView } from "./lib/config.js";
 
@@ -68,6 +69,7 @@ app.use("/api/preferences", preferencesRoutes);
 app.use("/api/airspace", airspaceRoutes);
 app.use("/api", terrainRoutes);
 app.use("/api", weatherRoutes);
+app.use("/api/assistant", assistantRoutes);
 app.use("/api", sharedRoutes);
 
 // Health check
@@ -81,10 +83,45 @@ app.get("/api/config", (_req, res) => {
   res.json({
     selfHosted,
     googleClientId: selfHosted ? undefined : process.env.GOOGLE_CLIENT_ID,
-    mapboxToken: process.env.MAPBOX_TOKEN || "",
     defaultMapView: resolveDefaultMapView(),
-    open3dhkTilesetUrl: process.env.OPEN3DHK_TILESET_URL || "",
+    open3dhkTilesetUrl:
+      process.env.OPEN3DHK_TILESET_URL ||
+      (process.env.OPEN3DHK_KEY ? "/api/open3d/tileset.json" : ""),
   });
+});
+
+// Open3Dhk 3D tiles proxy (Cesium fetches relative tileset URIs, and the
+// upstream requires ?key= on every request — proxy keeps the key server-side
+// and avoids CORS).
+app.get("/api/open3d/{*splat}", async (req, res) => {
+  const key = process.env.OPEN3DHK_KEY;
+  if (!key) {
+    res.status(404).json({ error: "Open3Dhk key not configured" });
+    return;
+  }
+  const splat = (req.params as { splat?: string | string[] }).splat;
+  const rel = Array.isArray(splat) ? splat.join("/") : String(splat ?? "");
+  if (!rel || rel.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(rel)) {
+    res.status(400).json({ error: "Bad tileset path" });
+    return;
+  }
+  try {
+    const upstream = await fetch(
+      `https://data.map.gov.hk/api/3d-data/meshmodel/WGS84/${rel}?key=${encodeURIComponent(key)}`,
+      { signal: AbortSignal.timeout(30000) },
+    );
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.status(upstream.status);
+    res.set(
+      "Content-Type",
+      upstream.headers.get("content-type") || "application/octet-stream",
+    );
+    res.set("Cache-Control", "public, max-age=3600");
+    res.send(buf);
+  } catch (err) {
+    console.error("Open3Dhk proxy error:", err);
+    res.status(502).json({ error: "Open3Dhk upstream unavailable" });
+  }
 });
 
 // SPA fallback (Express 5 syntax)

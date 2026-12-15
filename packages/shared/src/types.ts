@@ -111,6 +111,10 @@ export interface DroneModel {
   droneEnumValue: number;
   droneSubEnumValue: number;
   payloads: PayloadModel[];
+  /** Sensor table id used by the HK planner (see frontend lib/hkPlanner). */
+  sensorId?: string;
+  /** false = consumer model; WPML KMZ is not importable, use Litchi CSV. */
+  wpmlSupported?: boolean;
 }
 
 export interface PayloadModel {
@@ -156,18 +160,21 @@ export const DRONE_MODELS: DroneModel[] = [
     label: "DJI Mavic 3E",
     droneEnumValue: 77,
     droneSubEnumValue: 0,
+    sensorId: "m3-4-3-20",
     payloads: [{ label: "M3E Camera", payloadEnumValue: 66 }],
   },
   {
     label: "DJI Mavic 3T",
     droneEnumValue: 77,
     droneSubEnumValue: 1,
+    sensorId: "m3-4-3-20",
     payloads: [{ label: "M3T Camera", payloadEnumValue: 67 }],
   },
   {
     label: "DJI Mavic 3M",
     droneEnumValue: 77,
     droneSubEnumValue: 2,
+    sensorId: "m3-4-3-20",
     payloads: [{ label: "M3M Camera", payloadEnumValue: 68 }],
   },
   {
@@ -199,7 +206,156 @@ export const DRONE_MODELS: DroneModel[] = [
     label: "DJI Mini 4 Pro",
     droneEnumValue: 100,
     droneSubEnumValue: 0,
+    sensorId: "mini-1-1.3-48",
     payloads: [{ label: "Mini 4 Pro Camera", payloadEnumValue: 100 }],
+  },
+  // ── Consumer models (Litchi CSV only — DJI Fly ignores WPML KMZ) ──────────
+  // Sub-enum values are this app's own ids for consumer models.
+  {
+    label: "DJI Mini 2 SE",
+    droneEnumValue: 100,
+    droneSubEnumValue: 1,
+    sensorId: "small-1-2.3-12",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mini 3",
+    droneEnumValue: 100,
+    droneSubEnumValue: 2,
+    sensorId: "mini-1-1.3-48",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mini 2",
+    droneEnumValue: 100,
+    droneSubEnumValue: 3,
+    sensorId: "small-1-2.3-12",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mini 4K",
+    droneEnumValue: 100,
+    droneSubEnumValue: 4,
+    sensorId: "small-1-2.3-12",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mini 5 Pro",
+    droneEnumValue: 100,
+    droneSubEnumValue: 5,
+    sensorId: "mini5-1-50",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Lito X1",
+    droneEnumValue: 100,
+    droneSubEnumValue: 6,
+    sensorId: "mini-1-1.3-48",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Lito 1",
+    droneEnumValue: 100,
+    droneSubEnumValue: 7,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Neo",
+    droneEnumValue: 100,
+    droneSubEnumValue: 8,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Avata",
+    droneEnumValue: 100,
+    droneSubEnumValue: 9,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Avata 2",
+    droneEnumValue: 100,
+    droneSubEnumValue: 10,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mavic 3 (consumer)",
+    droneEnumValue: 77,
+    droneSubEnumValue: 3,
+    sensorId: "m3-4-3-20",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mavic 3 Pro",
+    droneEnumValue: 77,
+    droneSubEnumValue: 4,
+    sensorId: "m3-4-3-20",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mavic 4 Pro",
+    droneEnumValue: 77,
+    droneSubEnumValue: 5,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Air 3",
+    droneEnumValue: 77,
+    droneSubEnumValue: 6,
+    sensorId: "mini-1-1.3-48",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Air 3S",
+    droneEnumValue: 77,
+    droneSubEnumValue: 7,
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Air 2S",
+    droneEnumValue: 77,
+    droneSubEnumValue: 8,
+    sensorId: "air2s-1-20",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mavic 2 Pro",
+    droneEnumValue: 77,
+    droneSubEnumValue: 9,
+    sensorId: "m2pro-1-20",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Mavic 2 Zoom",
+    droneEnumValue: 77,
+    droneSubEnumValue: 10,
+    sensorId: "small-1-2.3-12",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
+  },
+  {
+    label: "DJI Phantom 4 Pro",
+    droneEnumValue: 77,
+    droneSubEnumValue: 11,
+    sensorId: "p4-1-20",
+    wpmlSupported: false,
+    payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
   },
 ];
 
@@ -211,6 +367,8 @@ export interface PointOfInterest {
   latitude: number;
   longitude: number;
   height: number;
+  /** Built-in icon key (see frontend lib/poiIcons) or a data: URL upload. */
+  icon?: string;
 }
 
 // ── Obstacle ─────────────────────────────────────────────

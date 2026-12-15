@@ -73,6 +73,12 @@ export function MissionConfig() {
         </Select>
       </div>
 
+      {selectedDrone && selectedDrone.wpmlSupported === false && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[10px] text-amber-300">
+          Consumer model — DJI Fly / Pilot 2 ignores WPML KMZ for this drone.
+          Export the Litchi CSV instead (Litchi app / Litchi Fly buttons).
+        </div>
+      )}
       {selectedDrone && selectedDrone.payloads.length > 1 && (
         <div>
           <Label className="text-xs">Payload</Label>
