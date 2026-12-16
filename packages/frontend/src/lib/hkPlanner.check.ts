@@ -18,6 +18,8 @@ import {
 } from "./hkPlanner";
 import { textToPdf } from "./pdf";
 import { generateCorridor } from "./templates";
+import { checkBuildingClearance } from "./buildingClearance";
+import { buildKml, buildMissionGeoJson, buildMissionJson, buildWaypointsCsv } from "./exportFormats";
 import type { MissionConfig, Waypoint } from "@droneroute/shared";
 
 const m3 = SENSORS[1]; // 4/3" 20 MP
@@ -179,4 +181,34 @@ if (Math.abs((corr.waypoints[0].latitude - 22.3) * 110540) > 21)
 if (!corr.waypoints[0].actions.some((a) => a.actionType === "takePhoto"))
   throw new Error("corridor photo action missing");
 
-console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, compliance, Litchi CSV, terrain bake, PDF)");
+// Building clearance: wp inside a 50 m building at 30 m → hit; above 60 m → ok
+const sq: number[][] = [
+  [114.169, 22.299],
+  [114.171, 22.299],
+  [114.171, 22.301],
+  [114.169, 22.301],
+  [114.169, 22.299],
+];
+const bldg = [{ properties: { name: "Test Tower", kind: "Tower", topHeight: 50 }, geometry: { type: "Polygon" as const, coordinates: [sq] } }];
+const hitLow = checkBuildingClearance([{ index: 0, latitude: 22.3, longitude: 114.17 }], [30], bldg);
+if (hitLow.length !== 1 || !hitLow[0].inside) throw new Error(`clearance should hit inside building: ${JSON.stringify(hitLow)}`);
+const hitHigh = checkBuildingClearance([{ index: 0, latitude: 22.3, longitude: 114.17 }], [65], bldg);
+if (hitHigh.length !== 0) throw new Error("clearance should pass above the roof + margin");
+// ~8 m east of the ring edge (114.171 + 0.00008° ≈ 8.2 m)
+const hitNear = checkBuildingClearance([{ index: 0, latitude: 22.3, longitude: 114.17108 }], [40], bldg);
+if (hitNear.length !== 1 || hitNear[0].inside) throw new Error(`near-miss clearance wrong: ${JSON.stringify(hitNear)}`);
+
+// Export formats
+const kml = buildKml("Test mission", wps, [{ name: "Gate", latitude: 22.3, longitude: 114.17, height: 10 }], [{ name: "Crane", description: "tall", vertices: [[22.3, 114.17], [22.3, 114.171], [22.301, 114.171]] }]);
+if (!kml.includes("<LineString>") || !kml.includes("Gate") || !kml.includes("<Polygon>") || !kml.trim().endsWith("</kml>"))
+  throw new Error("KML output invalid");
+const gj = buildMissionGeoJson(wps, [], []) as { features: { properties: { kind: string } }[] };
+if (gj.features.length !== wps.length + 1 || gj.features[0].properties.kind !== "flightpath")
+  throw new Error(`GeoJSON features wrong: ${gj.features.length}`);
+const mj = JSON.parse(buildMissionJson({ name: "Test", config: { a: 1 }, waypoints: wps }));
+if (mj.waypoints.length !== wps.length || mj.name !== "Test") throw new Error("mission JSON wrong");
+const wpCsv = buildWaypointsCsv(wps);
+if (!wpCsv.startsWith("index,name,latitude,longitude,height_m") || wpCsv.trim().split("\n").length !== wps.length + 1)
+  throw new Error("CSV wrong");
+
+console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, building clearance, compliance, Litchi CSV, exports, terrain bake, PDF)");

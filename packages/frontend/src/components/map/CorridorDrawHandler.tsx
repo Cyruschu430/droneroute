@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TemplatePreview } from "./TemplatePreview";
+import { GuidedPanel } from "./GuidedPanel";
 import type { CorridorParams } from "@/lib/templates";
 import {
   generateCorridor,
@@ -142,6 +143,11 @@ export function CorridorDrawHandler() {
           <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
             Corridor survey
           </div>
+          <GuidedPanel
+            kind="corridor"
+            corridorParams={params}
+            onCorridorChange={setParams}
+          />
           <p className="text-[10px] text-muted-foreground">
             Parallel passes follow the drawn centreline. Altitude, width and
             line spacing control coverage.

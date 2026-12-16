@@ -54,7 +54,14 @@ import { api } from "@/lib/api";
 import { getObstacleWarnings, getAirspaceWarnings } from "@/lib/geo";
 import { EnvironmentPanel } from "@/components/mission/EnvironmentPanel";
 import { OverlapPanel } from "@/components/mission/OverlapPanel";
+import { useBuildingClearance } from "@/hooks/useBuildingClearance";
 import { textToPdf } from "@/lib/pdf";
+import {
+  buildKml,
+  buildMissionGeoJson,
+  buildMissionJson,
+  buildWaypointsCsv,
+} from "@/lib/exportFormats";
 import { Open3DPreview } from "@/components/map/Open3DPreview";
 import {
   hkComplianceFindings,
@@ -99,6 +106,7 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showOpen3D, setShowOpen3D] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { token, email: userEmail, logout, restore, isAdmin } = useAuthStore();
@@ -181,6 +189,9 @@ export default function App() {
     [waypoints, config],
   );
 
+  // LandsD building clearance warnings (CSDI footprints + TopHeight)
+  const buildingWarnings = useBuildingClearance(waypoints, config);
+
   // Aggregated warnings for overlay
   const warnings = useMemo(() => {
     const result: Warning[] = [];
@@ -226,6 +237,9 @@ export default function App() {
         message: `${f.label}: ${f.detail}`,
       });
     }
+    for (const w of buildingWarnings) {
+      result.push({ id: w.id, type: "hk", message: `Building clearance — ${w.message}` });
+    }
     return result;
   }, [
     obstacleWarnings,
@@ -234,6 +248,7 @@ export default function App() {
     config.maxBatteryMinutes,
     airspaceWarnings,
     hkFindings,
+    buildingWarnings,
   ]);
 
   // Compute Gravatar URL when email changes
@@ -275,7 +290,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${missionName.replace(/[^a-zA-Z0-9_-]/g, "_")}.kmz`;
+      a.download = `${exportBase()}.kmz`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
@@ -283,6 +298,39 @@ export default function App() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const exportBase = () => (missionName || "mission").replace(/[^a-zA-Z0-9_-]/g, "_");
+
+  const handleExportText = (fmt: "kml" | "geojson" | "json" | "csv") => {
+    if (waypoints.length === 0) {
+      toast.warning("Add at least 1 waypoint to export");
+      return;
+    }
+    const base = exportBase();
+    if (fmt === "kml") {
+      downloadText(
+        `${base}.kml`,
+        buildKml(missionName, waypoints, pois, obstacles),
+        "application/vnd.google-earth.kml+xml",
+      );
+    } else if (fmt === "geojson") {
+      downloadText(
+        `${base}.geojson`,
+        JSON.stringify(buildMissionGeoJson(waypoints, pois, obstacles), null, 2),
+        "application/geo+json",
+      );
+    } else if (fmt === "json") {
+      downloadText(
+        `${base}.json`,
+        buildMissionJson({ name: missionName, config, waypoints, pois, obstacles }),
+        "application/json",
+      );
+    } else {
+      downloadText(`${base}.csv`, buildWaypointsCsv(waypoints), "text/csv");
+    }
+    toast.success(`Exported ${fmt.toUpperCase()}`);
+    setShowExportMenu(false);
   };
 
   const downloadText = (filename: string, text: string, mime = "text/plain;charset=utf-8") => {
@@ -611,21 +659,56 @@ export default function App() {
             <Save className="h-3 w-3" />
             {saving ? "..." : "Save"}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            disabled={exporting || waypoints.length < 2}
-            className="flex-1 text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
-            title={
-              waypoints.length < 2
-                ? "Add at least 2 waypoints to export"
-                : "Export mission as DJI KMZ file"
-            }
-          >
-            <Download className="h-3 w-3" />
-            {exporting ? "..." : "Export KMZ"}
-          </Button>
+          <div className="relative flex-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowExportMenu((v) => !v)}
+              disabled={exporting || waypoints.length < 1}
+              className="w-full text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
+              title="Export the mission (KMZ, KML, GeoJSON, JSON, CSV)"
+            >
+              <Download className="h-3 w-3" />
+              {exporting ? "..." : "Export ▾"}
+            </Button>
+            {showExportMenu && (
+              <div className="absolute top-full left-0 mt-1 w-40 bg-card/95 backdrop-blur-sm border border-border rounded-md shadow-lg overflow-hidden z-50 text-xs">
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    void handleExport();
+                  }}
+                >
+                  KMZ (DJI WPML)
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => handleExportText("kml")}
+                >
+                  KML
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => handleExportText("geojson")}
+                >
+                  GeoJSON
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => handleExportText("json")}
+                >
+                  JSON (mission)
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => handleExportText("csv")}
+                >
+                  CSV (waypoints)
+                </button>
+              </div>
+            )}
+          </div>
           <Button
             variant="outline"
             size="sm"

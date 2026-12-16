@@ -14,6 +14,7 @@ import { preferencesRoutes } from "./routes/preferences.js";
 import { terrainRoutes } from "./routes/terrain.js";
 import { weatherRoutes } from "./routes/weather.js";
 import { assistantRoutes } from "./routes/assistant.js";
+import { clearanceRoutes } from "./routes/clearance.js";
 import { globalLimiter } from "./middleware/rateLimit.js";
 import { resolveDefaultMapView } from "./lib/config.js";
 
@@ -70,6 +71,7 @@ app.use("/api/airspace", airspaceRoutes);
 app.use("/api", terrainRoutes);
 app.use("/api", weatherRoutes);
 app.use("/api/assistant", assistantRoutes);
+app.use("/api/clearance", clearanceRoutes);
 app.use("/api", sharedRoutes);
 
 // Health check

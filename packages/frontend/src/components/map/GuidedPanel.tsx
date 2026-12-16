@@ -16,7 +16,7 @@ import {
   type Deliverable,
   type SensorSpec,
 } from "@/lib/hkPlanner";
-import type { OrbitParams, GridParams } from "@/lib/templates";
+import type { OrbitParams, GridParams, CorridorParams } from "@/lib/templates";
 import {
   terrainFollowEnabled,
   setTerrainFollowEnabled,
@@ -32,27 +32,32 @@ export function GuidedPanel({
   kind,
   gridParams,
   orbitParams,
+  corridorParams,
   onGridChange,
   onOrbitChange,
+  onCorridorChange,
   onCancel,
 }: {
-  kind: "grid" | "orbit" | "facade" | "pencil";
+  kind: "grid" | "orbit" | "facade" | "pencil" | "corridor";
   gridParams?: GridParams | null;
   orbitParams?: OrbitParams | null;
+  corridorParams?: CorridorParams | null;
   onGridChange?: (p: GridParams) => void;
   onOrbitChange?: (p: OrbitParams) => void;
+  onCorridorChange?: (p: CorridorParams) => void;
   onCancel?: () => void;
 }) {
   const config = useMissionStore((s) => s.config);
   const appendWaypoints = useMissionStore((s) => s.appendWaypoints);
   const setConfig = useMissionStore((s) => s.setConfig);
 
-  const options = DELIVERABLES.filter((d) => d.forTemplate === kind);
+  const tplKind = kind === "corridor" ? "grid" : kind;
+  const options = DELIVERABLES.filter((d) => d.forTemplate === tplKind);
   const [deliverableId, setDeliverableId] = useState<Deliverable>(
     kind === "grid" ? "ortho" : "3dgs",
   );
   const preset = deliverableFor(deliverableId);
-  const compatible = preset.forTemplate === kind ? preset : options[0];
+  const compatible = preset.forTemplate === tplKind ? preset : options[0];
 
   const defaultSensor = defaultSensorForDrone(
     config.droneEnumValue,
@@ -65,7 +70,13 @@ export function GuidedPanel({
       ? { id: "custom", label: "Custom sensor", ...custom }
       : (SENSORS.find((s) => s.id === sensorId) ?? SENSORS[0]);
 
-  const [altitude, setAltitude] = useState(kind === "grid" ? (gridParams?.altitude ?? 80) : (orbitParams?.altitude ?? 30));
+  const [altitude, setAltitude] = useState(
+    kind === "grid"
+      ? (gridParams?.altitude ?? 80)
+      : kind === "corridor"
+        ? (corridorParams?.altitude ?? 50)
+        : (orbitParams?.altitude ?? 30),
+  );
   const [fwdPct, setFwdPct] = useState(Math.round(compatible.forwardOverlap * 100));
   const [sidePct, setSidePct] = useState(Math.round(compatible.sideOverlap * 100));
   const [points, setPoints] = useState(12);
@@ -205,6 +216,20 @@ export function GuidedPanel({
     setConfig({ autoFlightSpeed: ringSpeed });
     toast.success(`3DGS rings added: ${waypoints.length} waypoints at ${ringSpeed} m/s`);
     onCancel?.();
+  };
+
+  const applyCorridor = () => {
+    if (!corridorParams || !onCorridorChange) return;
+    rememberPlan();
+    onCorridorChange({
+      ...corridorParams,
+      altitude,
+      lineSpacingM: Math.max(2, Math.round(plan.lineSpacingM * 10) / 10),
+    });
+    setConfig({ autoFlightSpeed: preset.speedMs });
+    toast.success(
+      `Corridor: ${altitude} m, line spacing ${plan.lineSpacingM.toFixed(1)} m, GSD ${plan.gsdCmPx.toFixed(2)} cm/px`,
+    );
   };
 
   const applyOrbit = () => {
@@ -367,7 +392,7 @@ export function GuidedPanel({
               />
             </div>
           </>
-        ) : kind === "grid" ? (
+        ) : kind === "grid" || kind === "corridor" ? (
           <>
             <div>
               <Label className="text-[10px]">Forward overlap %</Label>
@@ -474,6 +499,11 @@ export function GuidedPanel({
       {kind === "grid" && (
         <Button size="sm" variant="outline" onClick={applyGrid} className="w-full h-7 text-xs">
           Use these values (altitude, spacing{compatible.crosshatch ? ", crosshatch" : ""})
+        </Button>
+      )}
+      {kind === "corridor" && (
+        <Button size="sm" variant="outline" onClick={applyCorridor} className="w-full h-7 text-xs">
+          Use these values (altitude, line spacing)
         </Button>
       )}
       {kind === "orbit" && compatible.id === "3dgs" && (
