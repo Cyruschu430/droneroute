@@ -457,6 +457,11 @@ export default function App() {
           e.preventDefault();
           setTemplateMode(templateMode === "pencil" ? null : "pencil");
           break;
+        case "c":
+          if (e.metaKey || e.ctrlKey) return;
+          e.preventDefault();
+          setTemplateMode(templateMode === "corridor" ? null : "corridor");
+          break;
         case "b":
           if (e.metaKey || e.ctrlKey) return;
           e.preventDefault();

@@ -72,7 +72,7 @@ function haversine(
 
 // ── Template Types ───────────────────────────────────────
 
-export type TemplateType = "orbit" | "grid" | "facade" | "pencil";
+export type TemplateType = "orbit" | "grid" | "facade" | "pencil" | "corridor";
 
 export interface OrbitParams {
   center: [number, number]; // [lat, lng]
@@ -105,6 +105,15 @@ export interface FacadeParams {
   addPhotos: boolean;
 }
 
+export interface CorridorParams {
+  path: [number, number][]; // centreline drawn on the map [lat, lng]
+  widthM: number; // total corridor width
+  lineSpacingM: number; // spacing between parallel passes
+  altitude: number;
+  addPhotos: boolean;
+  reverse?: boolean;
+}
+
 export interface PencilParams {
   path: [number, number][]; // raw drawn points [lat, lng]
   numPoints: number; // target waypoint count
@@ -119,7 +128,8 @@ export type TemplateParams =
   | OrbitParams
   | GridParams
   | FacadeParams
-  | PencilParams;
+  | PencilParams
+  | CorridorParams;
 
 export interface TemplateResult {
   waypoints: Omit<Waypoint, "index" | "name">[];
@@ -150,6 +160,14 @@ export const DEFAULT_FACADE_PARAMS: Omit<FacadeParams, "point1" | "point2"> = {
   numRows: 4,
   numColumns: 8,
   addPhotos: true,
+};
+
+export const DEFAULT_CORRIDOR_PARAMS: Omit<CorridorParams, "path"> = {
+  widthM: 40,
+  lineSpacingM: 10,
+  altitude: 50,
+  addPhotos: true,
+  reverse: false,
 };
 
 export const DEFAULT_PENCIL_PARAMS: Omit<PencilParams, "path"> = {
@@ -523,5 +541,89 @@ export function generatePencil(params: PencilParams): TemplateResult {
     waypoints.reverse();
   }
 
+  return { waypoints, pois: [] };
+}
+
+// ── Corridor (linear infrastructure) ─────────────────────
+
+/** Drop points closer than minDist (m) to the previous kept point. */
+function decimatePath(path: [number, number][], minDist: number): [number, number][] {
+  if (path.length <= 1) return path.slice();
+  const out: [number, number][] = [path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const prev = out[out.length - 1];
+    if (haversine(prev[0], prev[1], path[i][0], path[i][1]) >= minDist) out.push(path[i]);
+  }
+  const last = path[path.length - 1];
+  const tail = out[out.length - 1];
+  if (tail[0] !== last[0] || tail[1] !== last[1]) out.push(last);
+  return out;
+}
+
+/**
+ * Corridor survey: parallel passes offset ±width/2 from a drawn centreline.
+ * Each pass follows the centreline (so it bends with the road / river / wall)
+ * and alternate passes run in opposite directions (lawn-mower).
+ */
+export function generateCorridor(params: CorridorParams): TemplateResult {
+  const widthM = Math.max(1, params.widthM);
+  const spacing = Math.max(2, params.lineSpacingM);
+  const path = decimatePath(params.path, Math.max(4, spacing));
+  if (path.length < 2) return { waypoints: [], pois: [] };
+
+  const nPasses = Math.max(2, Math.floor(widthM / spacing) + 1);
+  const lat0 = path[0][0];
+  const lng0 = path[1 - 1][1];
+  const cosLat = Math.cos((lat0 * Math.PI) / 180);
+  const toXY = (lat: number, lng: number): [number, number] => [
+    (lng - lng0) * 111320 * cosLat,
+    (lat - lat0) * 110540,
+  ];
+  const toLL = (x: number, y: number): [number, number] => [
+    lat0 + y / 110540,
+    lng0 + x / (111320 * cosLat),
+  ];
+  const xy = path.map(([lat, lng]) => toXY(lat, lng));
+
+  // Per-vertex left-normal (perpendicular to the local tangent).
+  const normals: [number, number][] = xy.map((_, i) => {
+    const a = xy[Math.max(0, i - 1)];
+    const b = xy[Math.min(xy.length - 1, i + 1)];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    return [-dy / len, dx / len];
+  });
+
+  const takePhotoAction: WaypointAction = {
+    actionId: 0,
+    actionType: "takePhoto",
+    params: { payloadPositionIndex: 0 },
+  };
+  const waypoints: TemplateResult["waypoints"] = [];
+
+  for (let pass = 0; pass < nPasses; pass++) {
+    const d = nPasses === 1 ? 0 : -widthM / 2 + (pass / (nPasses - 1)) * widthM;
+    const backwards = pass % 2 === 1;
+    const order = backwards ? [...xy.keys()].reverse() : [...xy.keys()];
+    for (const i of order) {
+      const [x, y] = xy[i];
+      const [nx, ny] = normals[i];
+      const [lat, lng] = toLL(x + nx * d, y + ny * d);
+      waypoints.push({
+        ...DEFAULT_WAYPOINT,
+        latitude: lat,
+        longitude: lng,
+        height: params.altitude,
+        gimbalPitchAngle: -90,
+        useGlobalHeadingParam: false,
+        headingMode: "followWayline",
+        turnMode: "toPointAndStopWithContinuityCurvature",
+        useGlobalTurnParam: false,
+        actions: params.addPhotos ? [{ ...takePhotoAction, actionId: 0 }] : [],
+      });
+    }
+  }
+  if (params.reverse) waypoints.reverse();
   return { waypoints, pois: [] };
 }

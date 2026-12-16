@@ -126,6 +126,8 @@ MIT
 
 ## Hong Kong build
 
+Templates include a **Corridor survey** (parallel passes along a drawn centreline for roads/rivers/walls, shortcut `C`).
+
 This fork runs without a Mapbox token: MapLibre GL with keyless LandsD 2D and Esri World Imagery basemaps, CAD eSUA Restricted Flying Zones (daily snapshot), LandSD 25 m DTM sampling, HKO + Open-Meteo weather, sun/daylight window, deliverable-driven planning (ortho / mesh / 3DGS / video) and Litchi CSV export.
 
 - Live: https://droneroute.cyruschu.com/

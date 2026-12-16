@@ -17,6 +17,7 @@ import {
   computeVideoOverlap,
 } from "./hkPlanner";
 import { textToPdf } from "./pdf";
+import { generateCorridor } from "./templates";
 import type { MissionConfig, Waypoint } from "@droneroute/shared";
 
 const m3 = SENSORS[1]; // 4/3" 20 MP
@@ -165,4 +166,17 @@ const slow = computeVideoOverlap({
 if (slow.forwardOverlap! >= 0.8 || !slow.notes.some((n) => /raise extraction/.test(n)))
   throw new Error(`low-overlap note missing: ${JSON.stringify(slow)}`);
 
-console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, compliance, Litchi CSV, terrain bake, PDF)");
+// Corridor: 200 m east centreline, 40 m wide, 10 m spacing → 5 passes
+const corridorPath: [number, number][] = [];
+for (let i = 0; i <= 20; i++) corridorPath.push([22.3, 114.17 + i * 0.0001]);
+const corr = generateCorridor({ path: corridorPath, widthM: 40, lineSpacingM: 10, altitude: 50, addPhotos: true });
+if (corr.waypoints.length < 15) throw new Error(`corridor too few wp: ${corr.waypoints.length}`);
+const lats = corr.waypoints.map((w) => w.latitude);
+const spanM = (Math.max(...lats) - Math.min(...lats)) * 110540;
+if (Math.abs(spanM - 40) > 3) throw new Error(`corridor width wrong: ${spanM}`);
+if (Math.abs((corr.waypoints[0].latitude - 22.3) * 110540) > 21)
+  throw new Error("first pass not on corridor edge");
+if (!corr.waypoints[0].actions.some((a) => a.actionType === "takePhoto"))
+  throw new Error("corridor photo action missing");
+
+console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, compliance, Litchi CSV, terrain bake, PDF)");

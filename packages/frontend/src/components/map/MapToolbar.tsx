@@ -7,6 +7,7 @@ import {
   Grid3X3,
   Building2,
   PenLine,
+  Route,
   ChevronDown,
   Triangle,
 } from "lucide-react";
@@ -58,6 +59,14 @@ const TEMPLATE_OPTIONS: {
     icon: PenLine,
     description: "Draw a freehand path",
     key: "Z",
+  },
+  {
+    type: "corridor",
+    label: "Corridor survey",
+    shortLabel: "Corridor",
+    icon: Route,
+    description: "Parallel passes along a drawn centreline (road, river, wall)",
+    key: "C",
   },
 ];
 
@@ -159,6 +168,8 @@ export function MapToolbar() {
               <Grid3X3 className="h-4 w-4" />
             ) : templateMode === "facade" ? (
               <Building2 className="h-4 w-4" />
+            ) : templateMode === "corridor" ? (
+              <Route className="h-4 w-4" />
             ) : templateMode === "pencil" ? (
               <PenLine className="h-4 w-4" />
             ) : (
