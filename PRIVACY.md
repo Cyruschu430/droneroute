@@ -3,7 +3,7 @@
 This document explains what data DroneRoute stores, where it lives, and who can
 see it. DroneRoute is open source and **self-hosted first**: in the default
 setup, every byte of your data stays on the server you run, and the DroneRoute
-authors never receive any of it.
+the operator of this instance never receives any of it.
 
 > DroneRoute can run in two modes. **Self-hosted** (the default) means _you_ run
 > the server and own the database. **Cloud** means someone operates a hosted
@@ -46,7 +46,7 @@ kinds of data:
   file** on the server (path set by `DB_PATH`; in Docker this is the
   `/app/data/droneroute.db` volume).
 - In self-hosted mode this is **your own machine or server** — the data never
-  leaves it and is never sent to the DroneRoute authors.
+  leaves it and is never sent to the operator of this instance.
 - The database is not encrypted at rest; protect the server and its backups
   accordingly.
 

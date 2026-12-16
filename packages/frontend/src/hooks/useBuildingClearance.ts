@@ -89,21 +89,22 @@ export function useBuildingClearance(
     if (!buildings || buildings.features.length === 0 || waypoints.length === 0) return [];
     const elevs = dem?.elevs ?? [];
     const takeoff = elevs.find((v) => v != null) ?? null;
+    const startGround = elevs.find((v) => v != null) ?? null;
     const altitudes = waypoints.map((w, i) => {
-      const g = elevs[i] ?? null;
       if (config.heightMode === "EGM96") return w.height;
-      const ground = g ?? takeoff;
+      const ground =
+        config.heightMode === "aboveGroundLevel"
+          ? (elevs[i] ?? takeoff)
+          : startGround; // relativeToStartPoint is relative to the take-off point
       if (ground == null) return null;
-      return config.heightMode === "aboveGroundLevel"
-        ? ground + w.height
-        : ground + w.height; // relativeToStartPoint: takeoff is the first non-null DEM
+      return ground + w.height;
     });
     return checkBuildingClearance(waypoints, altitudes, buildings.features);
   }, [buildings, waypoints, dem, config.heightMode]);
 
   return useMemo(
     () =>
-      hits.map((h) => ({
+      hits.slice(0, 5).map((h) => ({
         id: `building-wp-${h.waypointIndex}`,
         message: `WP ${h.waypointIndex + 1}: ${h.waypointAltitudeM.toFixed(0)} m reaches ${h.buildingTopM.toFixed(0)} m ${h.buildingName} ${
           h.inside ? "(inside footprint)" : `(${Math.round(h.distanceM)} m away)`

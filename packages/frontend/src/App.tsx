@@ -612,8 +612,8 @@ export default function App() {
         <div className="p-3 border-b border-border">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <img src="/droneroute.png" alt="DroneRoute" className="h-5 w-5" />
-              <span className="font-bold text-sm">DroneRoute</span>
+              <img src="/icon.png" alt="MissionGrid" className="h-5 w-5 rounded" />
+              <span className="font-bold text-sm">MissionGrid</span>
             </div>
             <div className="flex items-center gap-1">
               <Button
@@ -621,7 +621,7 @@ export default function App() {
                 size="icon"
                 onClick={() => setShowAbout(true)}
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                title="Help & shortcuts"
+                title="Help, how to use & HK features"
               >
                 <CircleHelp className="h-4 w-4" />
               </Button>

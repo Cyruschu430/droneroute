@@ -29,7 +29,7 @@ export function VerificationGate() {
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">Verify your account</h2>
           <p className="text-sm text-muted-foreground">
-            To continue using DroneRoute, please verify your email by signing in
+            To continue using MissionGrid, please verify your email by signing in
             with Google.
           </p>
           {email && (

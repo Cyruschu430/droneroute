@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { airspaceLimiter } from "../middleware/rateLimit.js";
 
 /**
  * GET /api/clearance/buildings?bbox=w,s,e,n
@@ -28,7 +29,7 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) && v !== null && v !== "" ? n : null;
 }
 
-clearanceRoutes.get("/buildings", async (req, res) => {
+clearanceRoutes.get("/buildings", airspaceLimiter, async (req, res) => {
   const raw = String(req.query.bbox ?? "");
   const parts = raw.split(",").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {

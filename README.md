@@ -1,136 +1,93 @@
-<p align="center">
-  <img src="droneroute.png" alt="DroneRoute" width="128" />
-</p>
+# MissionGrid — Hong Kong drone mission planner
 
-<h1 align="center">DroneRoute</h1>
+<img src="overlapgrid.png" alt="MissionGrid" width="120" />
 
-<p align="center">
-  <a href="https://github.com/fcsonline/droneroute/actions/workflows/ci.yml"><img src="https://github.com/fcsonline/droneroute/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-</p>
+A Hong Kong localized drone mission planner, built as a personal secondary
+development on top of [DroneRoute](https://github.com/fcsonline/droneroute)
+(MIT licence). It extends the upstream planner with Hong Kong airspace,
+terrain, weather and compliance data, photogrammetry / 3DGS planning tools,
+and local export formats.
 
-A free, open-source mission planner for DJI drones. Plan waypoint missions on an interactive map, tweak flight parameters, and export KMZ files ready to fly.
+Live: **https://droneroute.cyruschu.com/**
 
-**[Try the live demo](https://app.droneroute.io)** | **[Read the guide](GUIDE.md)**
+## Hong Kong localized features
 
-![DroneRoute — Mission planner with waypoints, configuration panel, and elevation chart](docs/screenshots/main-map.png)
+- **CAD eSUA restricted flying zones** — Restricted Flying Zones and Aerodrome
+  Zones from the CAD drone map, refreshed daily; zones are time-filtered by
+  their effective dates.
+- **HKAIP AIP SUP notices** — daily snapshot of AIP Supplements that mention
+  drones / RFP / RFZ, with PDF links.
+- **LandsD DTM terrain follow** — 25 m digital terrain model baked into
+  waypoint heights (relative to the take-off point) plus an elevation profile
+  along the flight line.
+- **Building clearance** — LandsD building footprints (CSDI) with TopHeight;
+  waypoints are checked against building roofs (inside footprint or within
+  12 m) with a 10 m vertical margin.
+- **HKO weather & daylight** — 9-day wind forecast from the Hong Kong
+  Observatory open data, sunrise / sunset and the daylight window.
+- **Cap. 448G compliance** — category (A1 / A2) checks on altitude, speed and
+  drone weight, shown as warnings.
+- **Open3Dhk 3D reference preview** — LandsD 3D building mesh in a Cesium
+  preview (server-side key proxy).
+- **Keyless basemaps** — LandsD satellite / topographic maps and Esri imagery
+  via MapLibre; no map token required.
+- **Drone models** — 30 DJI models including consumer and older models
+  (Mini 2 SE, Lito X1, Avata …) with a warning when WPML is not supported.
+- **Guided planner** — pick a deliverable (orthophoto, 3D mesh, 3DGS from
+  video, 360 orbit), enter a target GSD or overlaps, and get altitude, line
+  spacing, speed and photo interval. Corridor, grid, orbit, facade and pencil
+  templates.
+- **Overlap check** — forward / side overlap, GSD, footprint, line spacing and
+  estimated scan lines computed from the mission geometry.
+- **3DGS from video** — video speed and frame-extraction rate planning with
+  forward / side overlap limits and shooting parameters.
+- **AI assistant (human in the loop)** — describe the job in English or
+  Cantonese; the assistant proposes settings that you review and apply.
+- **Exports** — KMZ (DJI WPML), KMZ (generic KML), KML, GeoJSON, JSON, CSV,
+  Litchi CSV, and a PDF mission brief. Imports accept KMZ, KML, GeoJSON and
+  mission JSON.
 
-## Features
+## How to use
 
-- **Interactive map** — Click to place waypoints and Points of Interest on OpenStreetMap
-- **Waypoint configuration** — Set altitude, speed, gimbal pitch, heading mode, and turn mode per waypoint
-- **Points of Interest** — Define POIs and auto-point the camera toward them
-- **Smart gimbal pitch** — Automatically calculates the optimal gimbal angle based on distance and height to a POI
-- **Waypoint actions** — Add photo, video, gimbal rotate, yaw, hover, zoom, and focus actions
-- **KMZ export & import** — Generates DJI WPML-compliant KMZ files, or load existing ones
-- **Upload to controller** — Push KMZ files directly to USB-connected DJI RC controllers with `npx droneroute`
-- **Save & load** — Persist missions to a local database with user accounts
-- **Share missions** — Generate a read-only link to share any saved route; recipients can preview stats, open in the editor, clone to their account, or export the KMZ directly
-- **Mission templates** — Orbit, grid survey, facade scan, and pencil path presets to get you flying faster
-- **Animated flight path** — Dashed lines animate in flight direction, proportional to each waypoint's speed
-- **Drag-and-drop reordering** — Reorder waypoints by dragging in the sidebar
-- **Keyboard shortcuts** — `W` add waypoint, `P` add POI, `Z` pencil path, `Esc` deselect, `Delete` remove selected
-- **Self-hosted** — Run it on your own machine or server with Docker
+1. Open the app — the map starts over Hong Kong. Draw waypoints (`W`) or a
+   template: grid (`G`), orbit (`O`), facade (`F`), corridor (`C`), pencil
+   (`Z`).
+2. In the **Guided planner**, choose a deliverable and target GSD / overlaps,
+   then apply the suggested altitude, spacing and speed.
+3. Optional: enable **Terrain follow (HK DTM)** so waypoint heights follow the
+   ground; check the **elevation profile** and **Overlap check**.
+4. Review **warnings** (airspace zones, Cap. 448G limits, building clearance)
+   and the **Environment** panel (sun, daylight window, wind, AIP SUP).
+5. Export KMZ / Litchi CSV / KML / GeoJSON / JSON / CSV and the PDF mission
+   brief. Sign in to save missions and generate share links.
 
-## Supported Drones
+## Development
 
-DJI M300 RTK, M350 RTK, M30/M30T, Mavic 3E/3T/3M/3D/3TD, Mini 4 Pro.
-
-## Getting Started
-
-You'll need **Node.js 22+** and **npm 10+**.
+Requires Node.js 22+ and npm 10+.
 
 ```bash
-# Clone the repo
-git clone https://github.com/fcsonline/droneroute.git
-cd droneroute
-
-# Install dependencies
 npm install
-
-# Build the shared types package (required before first run)
 npm run build -w packages/shared
-
-# Start both backend and frontend in dev mode
 npm run dev
 ```
 
-That's it! Open `http://localhost:5173` and start planning missions.
+Build and run the backend / frontend from `packages/backend` and
+`packages/frontend`. The backend exposes `/api/health`, `/api/terrain`,
+`/api/clearance/buildings`, `/api/airspace/{zones,providers,notices}`,
+`/api/assistant/plan` and `/api/open3d/*` (key proxy).
 
-### Docker
+Data refresh scripts live in `packages/backend/scripts/`:
+`refresh-cad-rfz.mjs` (daily CAD RFZ snapshot) and `refresh-aip-sup.mjs`
+(daily HKAIP AIP SUP snapshot).
 
-Prefer Docker? One command:
+## Attribution & licence
 
-```bash
-docker run -d -p 3001:3001 -v droneroute-data:/app/data fcsonline/droneroute:latest
-# Open http://localhost:3001
-```
+This project is a secondary development based on
+[DroneRoute](https://github.com/fcsonline/droneroute) by fcsonline, used under
+the MIT licence. The original licence text is kept in [LICENSE](LICENSE).
+Hong Kong localization, additional planning tools and data integrations are
+by [Cyrus Chu](https://github.com/Cyruschu430).
 
-A [docker-compose.yml](docker-compose.yml) with Traefik reverse proxy is also available in the repo.
-
-### Self-hosted limitations
-
-The self-hosted version is designed as a single-account, personal instance. Mission sharing is hidden since share links require your instance to be publicly reachable.
-
-### Default map location
-
-By default the map opens centered on Barcelona. Set `DEFAULT_MAP_VIEW` (in your `.env` or `docker-compose.yml`) to make the map open on your local area instead. The format is `lat,lng` or `lat,lng,zoom` — for example `DEFAULT_MAP_VIEW=51.5072,-0.1276,12`. See [.env.example](.env.example) for the accepted ranges.
-
-## Upload to Your DJI Controller
-
-After exporting a KMZ file, push it directly to a USB-connected DJI RC controller:
-
-```bash
-npx droneroute mission.kmz
-```
-
-The CLI detects connected controllers (via adb or mounted SD cards), creates a new mission slot, and places the file. See the [droneroute CLI docs](packages/cli/README.md) for details and prerequisites.
-
-## Tech Stack
-
-| Layer          | Technology                                                                 |
-| -------------- | -------------------------------------------------------------------------- |
-| Frontend       | React 19, TypeScript, Vite 6, Tailwind CSS v4, shadcn/ui, Zustand, Leaflet |
-| Backend        | Node.js, Express 5, better-sqlite3, JWT auth                               |
-| Shared         | TypeScript types package shared between frontend and backend               |
-| Infrastructure | Docker, Traefik, SQLite                                                    |
-
-The project is organized as an npm monorepo with four packages: `shared`, `backend`, `frontend`, and `cli`.
-
-## Contributing
-
-Contributions are welcome! Whether it's a bug fix, a new feature, or improving the docs — every bit helps.
-
-1. Fork the repo
-2. Create a branch (`git checkout -b my-feature`)
-3. Make your changes
-4. Run the dev server and make sure things work (`npm run dev`)
-5. Open a Pull Request
-
-If you find a bug or have an idea, feel free to [open an issue](https://github.com/fcsonline/droneroute/issues). We'd love to hear from you.
-
-## Support the Project
-
-DroneRoute is built and maintained in my spare time. If it saves you time planning your flights, consider buying me a coffee — it helps keep the project going.
-
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/fcsonline)
-
-## Disclaimer
-
-**This software is under active development.** DroneRoute is provided "as is" without warranty of any kind. The authors are not responsible for any damage to your drones, equipment, or property resulting from the use of this software. Always verify your mission parameters before flying.
-
-DroneRoute is an independent, community-driven project. It is not affiliated with, endorsed by, or sponsored by DJI. "DJI" and related product names are trademarks of SZ DJI Technology Co., Ltd.
-
-## License
-
-MIT
-
-## Hong Kong build
-
-Templates include a **Corridor survey** (parallel passes along a drawn centreline for roads/rivers/walls, shortcut `C`).
-
-This fork runs without a Mapbox token: MapLibre GL with keyless LandsD 2D and Esri World Imagery basemaps, CAD eSUA Restricted Flying Zones (daily snapshot), LandSD 25 m DTM sampling, HKO + Open-Meteo weather, sun/daylight window, deliverable-driven planning (ortho / mesh / 3DGS / video) and Litchi CSV export.
-
-- Live: https://droneroute.cyruschu.com/
-- RFZ snapshot refresh (daily cron): `node packages/backend/scripts/refresh-cad-rfz.mjs` → `data/cad-rfz.geojson`
-- DTM conversion: `node packages/backend/scripts/dtm-to-bin.mjs <landsd.asc> data` → `data/dtm.json` + `data/dtm.f32`
-- Planner self-check: `npx tsx packages/frontend/src/lib/hkPlanner.check.ts`
+Data sources: CAD eSUA (Restricted Flying Zones), LandsD (DTM, building
+footprints, 3D spatial data), Hong Kong Observatory, OpenStreetMap. Please
+check the latest CAD and HKAIP publications before every flight.

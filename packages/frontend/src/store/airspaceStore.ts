@@ -24,26 +24,13 @@ export interface AirspaceProviderInfo {
 }
 
 /** Static list of known providers with UI metadata. */
+// HK build: only the CAD eSUA provider is registered (upstream country
+// providers removed). Keep this array in sync with the backend registry.
 export const AIRSPACE_PROVIDERS: AirspaceProviderInfo[] = [
   {
     id: "cad",
     name: "Hong Kong (CAD eSUA)",
     description: "Restricted Flying Zones (Cap. 448G) — daily snapshot",
-  },
-  {
-    id: "enaire",
-    name: "Spain (ENAIRE)",
-    description: "Prohibited and restricted airspace zones",
-  },
-  {
-    id: "dgac",
-    name: "France (DGAC)",
-    description: "UAS restriction zones — open category",
-  },
-  {
-    id: "nats",
-    name: "United Kingdom (NATS)",
-    description: "Flight restriction zones around aerodromes",
   },
 ];
 

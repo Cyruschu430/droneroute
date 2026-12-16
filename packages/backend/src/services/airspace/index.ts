@@ -6,17 +6,11 @@
  */
 
 import type { AirspaceProvider, AirspaceZone, BBox } from "./types.js";
-import { enaireProvider } from "./provider-enaire.js";
-import { dgacProvider } from "./provider-dgac.js";
-import { natsProvider } from "./provider-nats.js";
 import { cadProvider } from "./provider-cad.js";
 
-const providers: AirspaceProvider[] = [
-  enaireProvider,
-  dgacProvider,
-  natsProvider,
-  cadProvider,
-];
+// HK build: only CAD eSUA is registered. Upstream ENAIRE / DGAC / NATS
+// providers were removed so the API never calls foreign aviation services.
+const providers: AirspaceProvider[] = [cadProvider];
 
 /**
  * Query registered providers and return a merged list of zones that
