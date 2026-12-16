@@ -44,6 +44,7 @@ import type { Warning } from "@/components/mission/WarningsPanel";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { AccountModal } from "@/components/auth/AccountModal";
 import { AboutDialog } from "@/components/AboutDialog";
+import { Walkthrough } from "@/components/Walkthrough";
 import { ResetPasswordPage } from "@/components/auth/ResetPasswordPage";
 import { WelcomeDialog } from "@/components/WelcomeDialog";
 import { useMissionStore } from "@/store/missionStore";
@@ -100,7 +101,7 @@ export default function App() {
     waypoints: true,
     pois: false,
     obstacles: false,
-    config: false,
+    config: true,
     environment: false,
     overlap: false,
   });
@@ -109,6 +110,16 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    const start = () => {
+      setSidebarOpen(true);
+      setShowAbout(false);
+      setTourOpen(true);
+    };
+    window.addEventListener("mg:start-tour", start);
+    return () => window.removeEventListener("mg:start-tour", start);
+  }, []);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -649,7 +660,15 @@ export default function App() {
     <div className="flex h-dvh w-screen overflow-hidden bg-background">
       {/* Sidebar */}
       {sidebarOpen && (
-      <div className="w-[26rem] mg-sidebar flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
+      <div className="relative w-[26rem] mg-sidebar flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
+        {/* Collapse handle — middle of the sidebar's right edge */}
+        <button
+          onClick={() => setSidebarOpen(false)}
+          title="Hide sidebar"
+          className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-50 h-9 w-6 flex items-center justify-center rounded-md border border-white/10 bg-[#0b0c0e]/95 text-muted-foreground hover:text-foreground shadow-lg shadow-black/40 backdrop-blur"
+        >
+          <PanelLeftClose className="h-3.5 w-3.5" />
+        </button>
         {/* Header */}
         <div className="p-3 border-b border-border">
           <div className="flex items-center justify-between mb-2.5">
@@ -663,15 +682,6 @@ export default function App() {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSidebarOpen(false)}
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                title="Hide sidebar (more map room)"
-              >
-                <PanelLeftClose className="h-4 w-4" />
-              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -717,7 +727,7 @@ export default function App() {
 
         {/* Toolbar */}
         <div className="p-2 space-y-1.5 border-b border-border">
-          <div className="flex gap-1.5">
+          <div data-tour="export" className="flex gap-1.5">
             <Button
               variant="default"
               size="sm"
@@ -836,8 +846,30 @@ export default function App() {
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto">
+          {/* Mission Settings section — PURPLE accent */}
+          <div data-tour="config" className="border-l-2 border-primary/50 bg-primary/[0.03]">
+            <button
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-primary/10 hover:bg-primary/15 text-primary"
+              onClick={() => toggleSection("config")}
+              title="Drone model, speed, altitude and flight behavior"
+            >
+              {expandedSections.config ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronRight className="h-3 w-3" />
+              )}
+              <Settings className="h-3 w-3" />
+              Mission settings
+            </button>
+            {expandedSections.config && (
+              <div className="max-h-[40vh] overflow-y-auto section-expand">
+                <MissionConfig />
+              </div>
+            )}
+          </div>
+
           {/* Waypoints section — BLUE accent */}
-          <div className="border-l-2 border-primary/60 bg-primary/[0.03]">
+          <div data-tour="waypoints" className="border-l-2 border-primary/60 bg-primary/[0.03]">
             <button
               className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-primary/10 hover:bg-primary/15 text-primary"
               onClick={() => toggleSection("waypoints")}
@@ -903,7 +935,7 @@ export default function App() {
           </div>
 
           {/* HK environment section — AMBER accent */}
-          <div className="border-b border-border">
+          <div data-tour="environment" className="border-b border-border">
             <button
               className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("environment")}
@@ -925,7 +957,7 @@ export default function App() {
           </div>
 
           {/* Overlap calculation section — TEAL accent */}
-          <div className="border-b border-border">
+          <div data-tour="overlap" className="border-b border-border">
             <button
               className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("overlap")}
@@ -946,27 +978,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Mission Settings section — PURPLE accent */}
-          <div className="border-l-2 border-primary/50 bg-primary/[0.03]">
-            <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-primary/10 hover:bg-primary/15 text-primary"
-              onClick={() => toggleSection("config")}
-              title="Drone model, speed, altitude and flight behavior"
-            >
-              {expandedSections.config ? (
-                <ChevronDown className="h-3 w-3" />
-              ) : (
-                <ChevronRight className="h-3 w-3" />
-              )}
-              <Settings className="h-3 w-3" />
-              Mission settings
-            </button>
-            {expandedSections.config && (
-              <div className="max-h-[40vh] overflow-y-auto section-expand">
-                <MissionConfig />
-              </div>
-            )}
-          </div>
         </div>
 
 
@@ -1133,12 +1144,12 @@ export default function App() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="flex-1 relative min-h-0">
+        <div data-tour="map" className="flex-1 relative min-h-0">
           <MapView />
           <BulkActionToolbar />
           <WarningsPanel warnings={warnings} />
         </div>
-        <div className="shrink-0 max-h-[45vh] overflow-y-auto">
+        <div data-tour="elevation" className="shrink-0 max-h-[45vh] overflow-y-auto">
           <ElevationGraph />
         </div>
       </div>
@@ -1147,7 +1158,7 @@ export default function App() {
         <button
           onClick={() => setSidebarOpen(true)}
           title="Show sidebar"
-          className="fixed bottom-4 left-4 z-40 h-8 w-8 flex items-center justify-center rounded-md border border-white/10 bg-[#0b0c0e]/95 text-foreground shadow-lg shadow-black/40 backdrop-blur hover:bg-white/10"
+          className="fixed left-0 top-1/2 -translate-y-1/2 z-40 h-10 w-5 flex items-center justify-center rounded-r-md border border-l-0 border-white/10 bg-[#0b0c0e]/95 text-foreground shadow-lg shadow-black/40 backdrop-blur hover:bg-white/10"
         >
           <PanelLeftOpen className="h-4 w-4" />
         </button>
@@ -1158,6 +1169,7 @@ export default function App() {
       )}
       {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
       <WelcomeDialog />
+      {tourOpen && <Walkthrough onClose={() => setTourOpen(false)} />}
     </div>
   );
 }

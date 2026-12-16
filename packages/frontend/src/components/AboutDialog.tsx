@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
 import { X, ShieldCheck, TriangleAlert } from "lucide-react";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 
@@ -8,48 +9,32 @@ interface AboutDialogProps {
 
 const HOW_TO: { title: string; body: string }[] = [
   {
-    title: "1. Draw the site",
-    body: "Add waypoints with W, or draw a template on the map: G grid survey, O orbit, F facade, C corridor, Z pencil path. Points of interest (P) and no-fly obstacles can be drawn too.",
+    title: "1. Draw",
+    body: "Click the map for waypoints (W), or use a template: G grid · O orbit · F facade · C corridor · Z pencil. P adds a POI.",
   },
   {
-    title: "2. Pick a deliverable",
-    body: "In the Guided panel choose Orthophoto, 3D mesh, 3DGS from video or 360 orbit. Enter the target GSD or overlaps; the planner computes altitude, line spacing, speed and photo interval. Apply fills the settings for you — you can still tweak every value.",
+    title: "2. Plan",
+    body: "Pick the drone in Mission settings, open Guided for ortho / mesh / 3DGS / 360, then check Overlap, terrain follow and warnings.",
   },
   {
-    title: "3. Check terrain, overlap & safety",
-    body: "Turn on Terrain follow (HK DTM) so waypoint heights follow the ground. Read the elevation profile and the Overlap check. Warnings list CAD restricted flying zones, Cap. 448G limits and building clearance conflicts.",
+    title: "3. Check",
+    body: "Sun & weather gives daylight, HKO forecast, wind go/no-go and AIP SUP notices; Warnings lists RFZ, Cap. 448G and building clearance.",
   },
   {
-    title: "4. Check sun, weather & notices",
-    body: "The Environment panel shows the Hong Kong daylight window, sun position, 9-day HKO wind forecast and the latest HKAIP AIP SUP notices for drones.",
-  },
-  {
-    title: "5. Export & fly",
-    body: "Export ▾ gives KMZ (DJI WPML), KMZ (generic KML), KML, GeoJSON, JSON and CSV; Litchi CSV for DJI Fly / Pilot 2; Mission brief downloads a PDF. Import accepts KMZ, KML, GeoJSON and mission JSON.",
-  },
-  {
-    title: "6. Save & share",
-    body: "Sign in to save routes to your account and generate a read-only share link that opens in the editor or exports directly.",
+    title: "4. Export",
+    body: "KMZ (DJI WPML), Litchi CSV, KML / GeoJSON / CSV, or a PDF mission brief. Sign in to save and share.",
   },
 ];
 
 const LOCALIZED = [
-  "CAD eSUA restricted flying zones (Cap. 448G, shown on the map) — refreshed daily from the CAD drone map, plus HKAIP AIP SUP notices",
-  "LandsD 25 m DTM terrain follow and elevation profile",
-  "LandsD building footprints (CSDI) with TopHeight — building clearance warnings",
-  "Hong Kong Observatory wind forecast (9 days), sunrise / sunset and daylight window",
-  "Cap. 448G category checks — A1 (≤250 g) / A2 limits on height, speed and distance",
-  "3D toggle switches the map to the LandsD 3D Visualisation Map — non-textured models (Open3Dhk) — with the route drawn on top; quality presets (Fast / Balanced / Detail), RFZ + building layer toggles, add waypoints/POIs directly in 3D",
-  "Measure widgets: distance, area and terrain elevation (HK DTM) — in both 2D and 3D",
-  "Keyless basemaps: LandsD imagery + labels, LandsD topographic, Esri imagery — no map token",
-  "Layers panel: CAD eSUA RFZ zones on by default, LandsD building footprints (TopHeight) overlay",
-  "Map search: HK Address Lookup Service (ALS) address / building lookup plus place-name search (peaks, parks, attractions), working in 2D and 3D",
-  "Collapsible sidebar (auto-collapses on narrow screens) for more map room; self-hosted password reset via emailed link",
-  "32 drone models including consumer / older models (Mini 2 SE, Lito X1, Avata, Avata 360, Antigravity A1) with a WPML unsupported warning; 360° drones default gimbal pitch to ±90° (dual ~200° lenses)",
-  "Global flight speed applied to all waypoints, with an Advanced toggle for per-waypoint speed",
-  "3DGS planning: speed, frame extraction rate, forward / side overlap limits, 8K 60 fps shooting parameters",
-  "AI assistant (human in the loop): describe the job in English or Cantonese, review the suggestion, then apply it yourself",
-  "GSD / overlap calculator from the OverlapGrid maths",
+  "CAD eSUA restricted flying zones on the map (daily refresh) + HKAIP AIP SUP notices",
+  "LandsD DTM terrain follow, elevation profile and CSDI building clearance warnings",
+  "HKO wind/weather forecast, daylight window and Cap. 448G A1 / A2 checks",
+  "32 drone models (searchable) incl. consumer and 360° dual-lens drones; global speed with Advanced per-waypoint override",
+  "Guided planner: ortho, 3D mesh, 3DGS video / 360 orbit (GSD, overlap, spacing) + AI assistant (human in the loop)",
+  "LandsD 3D Visualisation Map (Open3Dhk textured) with quality presets, RFZ layer, search, measure and add-WP in 3D",
+  "Map search: HK address lookup (ALS) + place names; measure distance / area / HK DTM elevation in 2D and 3D",
+  "Exports: KMZ (WPML, blocked for unsupported drones), generic KMZ, KML, GeoJSON, JSON, CSV, Litchi CSV, PDF brief",
 ];
 
 const SHORTCUTS: [string, string][] = [
@@ -128,6 +113,18 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
             </a>{" "}
             (MIT licence), localized for planning drone missions in Hong Kong.
           </p>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full h-8 text-xs gap-1.5"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new Event("mg:start-tour"));
+            }}
+          >
+            ▶ Start interactive tour
+          </Button>
 
           {/* Version */}
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

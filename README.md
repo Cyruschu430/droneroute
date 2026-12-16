@@ -34,10 +34,11 @@ Live: **https://droneroute.cyruschu.com/**
 - **Map search** — Hong Kong Address Lookup Service (ALS) address / building
   lookup with fly-to and pin.
 - **3D toggle** — switches the map to the LandsD 3D Visualisation Map
-  (Open3Dhk non-textured 3D models) with the mission route drawn on top.
+  (Open3Dhk textured 3D model) with the mission route drawn on top.
   Quality presets (Fast / Balanced / Detail), building + RFZ layer toggles,
   add waypoints / POIs by clicking, and measure distance / area / elevation
   directly in 3D. Search flies the 3D camera too.
+- **Interactive 1-minute tour** (spotlight walkthrough) on first visit; Help dialog kept short.
 - **Measure widgets** — distance, area and terrain elevation (HK DTM) in both
   2D and 3D.
 - **Map search** — HK Address Lookup (ALS) for addresses plus place-name

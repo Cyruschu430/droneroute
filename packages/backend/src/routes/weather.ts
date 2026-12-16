@@ -20,13 +20,26 @@ const TTL_MS = 10 * 60 * 1000;
 
 const HKO_BASE = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php";
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, {
-    headers: { "User-Agent": "droneroute-hk/1.0" },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`upstream ${res.status}`);
-  return res.json();
+async function getJson(url: string, tries = 2): Promise<unknown> {
+  let lastErr: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "droneroute-hk/1.0" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`upstream ${res.status}`);
+      const data = await res.json();
+      if (data && typeof data === "object" && "error" in (data as object) && !("hourly" in (data as object))) {
+        throw new Error(`upstream error: ${String((data as { reason?: unknown }).reason ?? "unknown")}`);
+      }
+      return data;
+    } catch (err) {
+      lastErr = err;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 600));
+    }
+  }
+  throw lastErr;
 }
 
 weatherRoutes.get("/weather", async (req, res) => {
@@ -110,10 +123,19 @@ weatherRoutes.get("/weather", async (req, res) => {
       hko,
       fetchedAt: new Date().toISOString(),
     };
+    if (cache.size >= 60) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
     cache.set(key, { at: Date.now(), body });
     res.json(body);
   } catch (err) {
+    // Serve stale cached weather rather than failing the whole panel
+    if (hit) {
+      res.json({ ...(hit.body as object), stale: true });
+      return;
+    }
     console.error("Weather fetch error:", err);
-    res.status(502).json({ error: "Weather upstream unavailable" });
+    res.status(502).json({ error: "Weather upstream unavailable — try Refresh" });
   }
 });

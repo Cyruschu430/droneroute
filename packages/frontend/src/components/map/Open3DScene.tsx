@@ -58,9 +58,9 @@ function loadCesium(): Promise<any> {
 
 type Quality = "fast" | "balanced" | "detailed";
 const PRESETS: Record<Quality, { label: string; sse: number; mem: number }> = {
-  fast: { label: "Fast", sse: 96, mem: 192 },
-  balanced: { label: "Balanced", sse: 72, mem: 320 },
-  detailed: { label: "Detail", sse: 48, mem: 512 },
+  fast: { label: "Fast", sse: 48, mem: 256 },
+  balanced: { label: "Balanced", sse: 32, mem: 384 },
+  detailed: { label: "Detail", sse: 16, mem: 640 },
 };
 const QUALITY_KEY = "hk_3d_quality";
 
@@ -87,11 +87,11 @@ const idleCls =
   "bg-[#0b0c0e]/95 text-foreground border-white/10 hover:bg-white/5 backdrop-blur shadow-lg shadow-black/40";
 
 /**
- * 3D mode of the main map: LandsD 3D Visualisation Map — non-textured models
- * (Open3Dhk `t_bi_f1` buildings, proxied through /api/open3d-nt/*) with the
- * mission route on top. The Cesium viewer + tileset are created once; route,
- * measurements, search pin and RFZ polygons update via data sources so moving
- * waypoints never reloads the tileset.
+ * 3D mode of the main map: LandsD 3D Visualisation Map (Open3Dhk textured
+ * meshmodel, proxied through /api/open3d/*) with the mission route on top.
+ * The Cesium viewer + tileset are created once; route, measurements, search
+ * pin and RFZ polygons update via data sources so moving waypoints never
+ * reloads the tileset.
  */
 export function Open3DScene({
   flyTarget,
@@ -217,22 +217,14 @@ export function Open3DScene({
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
         handlerRef.current = handler;
 
-        // ponytail: non-textured buildings branch only (terrain branch is
-        // 160M+ vertices and crashes software WebGL). Quality presets trade
-        // refinement for tile cache; live-updated below.
+        // LandsD textured meshmodel (terrain + buildings + textures).
+        // Quality presets trade refinement for tile cache; live-updated below.
         const q = PRESETS[qualityRef.current];
         const tileset = await Cesium.Cesium3DTileset.fromUrl(tilesetUrl, {
           maximumScreenSpaceError: q.sse,
           maximumMemoryUsage: q.mem,
         });
         if (cancelled) return;
-        try {
-          tileset.style = new Cesium.Cesium3DTileStyle({
-            color: "color('#c9ced8', 0.95)",
-          });
-        } catch {
-          /* styling optional */
-        }
         viewer.scene.primitives.add(tileset);
         tilesetRef.current = tileset;
         setStatus("ready");
@@ -712,8 +704,8 @@ export function Open3DScene({
             )}
           </div>
 
-          <div className="absolute bottom-1 left-2 z-10 text-[10px] text-white/50 pointer-events-none">
-            3D reference: LandsD 3D Visualisation Map · non-textured models (Open3Dhk) · route clamped · {PRESETS[quality].label}
+          <div className="absolute bottom-1 right-2 z-10 text-[10px] text-white/55 pointer-events-none whitespace-nowrap">
+            3D: LandsD 3D Visualisation Map (Open3Dhk) · {PRESETS[quality].label} · route clamped
           </div>
         </>
       )}

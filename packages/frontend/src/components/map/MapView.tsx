@@ -433,7 +433,7 @@ export function MapView() {
 
         {!is3D && (
           <>
-            <div className="absolute top-4 left-[6.75rem] z-20 flex items-start gap-2">
+            <div data-tour="search" className="absolute top-4 left-[6.75rem] z-20 flex items-start gap-2">
               <SearchBox
                 onPick={(hit) => setSearchPin(hit ? { lng: hit.lng, lat: hit.lat } : null)}
               />
@@ -476,7 +476,7 @@ export function MapView() {
 
       {/* 3D search overlay: place/address lookup flies the Cesium camera */}
       {is3D && (
-        <div className="absolute top-4 left-[6.75rem] z-30 flex items-start gap-2">
+        <div data-tour="search" className="absolute top-4 left-[6.75rem] z-30 flex items-start gap-2">
           <SearchBoxCore
             onPick={(hit) => {
               if (hit) {
@@ -491,7 +491,7 @@ export function MapView() {
       )}
 
       {/* 2D / 3D reference toggle — top-left corner */}
-      <div className="absolute top-4 left-4 z-30 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0b0c0e]/95">
+      <div data-tour="toggle" className="absolute top-4 left-4 z-30 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0b0c0e]/95">
         <button
           className={`px-3 h-8 text-xs ${!is3D ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}
           onClick={() => setIs3D(false)}

@@ -89,17 +89,16 @@ app.get("/api/config", (_req, res) => {
     googleClientId: selfHosted ? undefined : process.env.GOOGLE_CLIENT_ID,
     defaultMapView: resolveDefaultMapView(),
     open3dTilesetUrl:
-      process.env.OPEN3D_NT_TILESET ||
-      (process.env.OPEN3DHK_KEY ? "/api/open3d-nt/t_bi_f1/tileset.json" : ""),
-    open3dTerrainUrl:
-      process.env.OPEN3D_NT_TERRAIN ||
-      (process.env.OPEN3DHK_KEY ? "/api/open3d-nt/t_t_f1/tileset.json" : ""),
+      process.env.OPEN3D_TILESET ||
+      (process.env.OPEN3DHK_KEY ? "/api/open3d/tileset.json" : ""),
+    open3dTerrainUrl: "",
   });
 });
 
 // Open3Dhk 3D tiles proxy. Upstream requires ?key= on every request; the
 // proxy keeps the key server-side and avoids CORS.
-//  - /api/open3d-nt/* non-textured models (3dtiles/t_bi_f1 buildings, t_t_f1 terrain)
+//  - /api/open3d/*    textured LandsD 3D Visualisation meshmodel (WGS84)
+//  - /api/open3d-nt/* non-textured models (buildings t_bi_f1 / terrain t_t_f1)
 function open3dProxy(base: string) {
   return async (req: import("express").Request, res: import("express").Response) => {
     const key = process.env.OPEN3DHK_KEY;
@@ -132,6 +131,7 @@ function open3dProxy(base: string) {
     }
   };
 }
+app.get("/api/open3d/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/meshmodel/WGS84"));
 app.get("/api/open3d-nt/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/3dtiles"));
 
 // Unknown API routes → JSON 404 (never the SPA HTML)

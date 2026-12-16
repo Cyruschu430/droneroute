@@ -18,6 +18,7 @@ interface SupResp {
 const HK_FALLBACK: [number, number] = [22.351, 114.150];
 
 interface WeatherResp {
+  stale?: boolean;
   current?: {
     temperature_2m: number;
     relative_humidity_2m: number;
@@ -187,7 +188,23 @@ export function EnvironmentPanel() {
             </span>
           )}
         </div>
-        {err && <div className="text-red-400">Weather unavailable: {err}</div>}
+        {err && (
+          <div className="flex items-start justify-between gap-2 text-red-400">
+            <span>Weather unavailable: {err}</span>
+            <button
+              type="button"
+              onClick={load}
+              className="shrink-0 underline hover:text-red-300 text-[10px]"
+            >
+              retry
+            </button>
+          </div>
+        )}
+        {data?.stale && (
+          <div className="text-[10px] text-amber-400">
+            Showing last cached weather (upstream slow — press refresh to retry)
+          </div>
+        )}
         {data?.current && (
           <div>
             {data.current.temperature_2m.toFixed(0)} °C · RH {data.current.relative_humidity_2m}% · wind{" "}

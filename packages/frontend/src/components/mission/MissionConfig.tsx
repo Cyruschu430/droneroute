@@ -1,3 +1,5 @@
+import { useState, useRef, useEffect } from "react";
+import { Search } from "lucide-react";
 import { useMissionStore } from "@/store/missionStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import {
@@ -28,6 +30,89 @@ import type {
   FlyToWaylineMode,
 } from "@droneroute/shared";
 
+/** Drone model picker with a filter box (32+ models). */
+function DroneModelPicker({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (m: (typeof DRONE_MODELS)[number]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  const needle = q.trim().toLowerCase();
+  const list = needle
+    ? DRONE_MODELS.filter((d) => d.label.toLowerCase().includes(needle))
+    : DRONE_MODELS;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          setQ("");
+        }}
+        className="flex h-8 w-full items-center justify-between rounded-md border border-border bg-secondary/50 px-2.5 text-xs text-foreground hover:bg-secondary/70"
+        title="Choose drone model (searchable)"
+      >
+        <span className="truncate">{value || "Select drone model"}</span>
+        <Search className="h-3 w-3 shrink-0 text-muted-foreground" />
+      </button>
+      {open && (
+        <div className="mt-1 rounded-md border border-border bg-popover shadow-xl p-1.5 space-y-1.5">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+            <Input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search drone model…"
+              className="h-7 text-xs pl-7"
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto space-y-0.5">
+            {list.length === 0 ? (
+              <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+                No model matches “{q}”
+              </div>
+            ) : (
+              list.map((d) => {
+                const active = d.label === value;
+                return (
+                  <button
+                    key={`${d.droneEnumValue}-${d.droneSubEnumValue}`}
+                    type="button"
+                    onClick={() => {
+                      onPick(d);
+                      setOpen(false);
+                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded text-xs transition-colors ${
+                      active
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-accent text-foreground"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MissionConfig() {
   const { config, setConfig, waypoints, bulkUpdateWaypoints } = useMissionStore();
   const unitSystem = usePreferencesStore((s) => s.preferences.unitSystem);
@@ -42,38 +127,18 @@ export function MissionConfig() {
     <div className="p-3 space-y-3">
       <div>
         <Label className="text-xs">Drone model</Label>
-        <Select
-          value={`${config.droneEnumValue}-${config.droneSubEnumValue}`}
-          onValueChange={(v) => {
-            const [drone, sub] = v.split("-").map(Number);
-            const model = DRONE_MODELS.find(
-              (d) => d.droneEnumValue === drone && d.droneSubEnumValue === sub,
-            );
-            if (model) {
-              setConfig({
-                droneEnumValue: model.droneEnumValue,
-                droneSubEnumValue: model.droneSubEnumValue,
-                payloadEnumValue: model.payloads[0]?.payloadEnumValue || 0,
-              });
-              // 360° drone: fixed ±90° lenses — pin existing waypoints too
-              if (model.is360) bulkUpdateWaypoints({ gimbalPitchAngle: -90 });
-            }
+        <DroneModelPicker
+          value={selectedDrone?.label ?? ""}
+          onPick={(model) => {
+            setConfig({
+              droneEnumValue: model.droneEnumValue,
+              droneSubEnumValue: model.droneSubEnumValue,
+              payloadEnumValue: model.payloads[0]?.payloadEnumValue || 0,
+            });
+            // 360° drone: fixed ±90° lenses — pin existing waypoints too
+            if (model.is360) bulkUpdateWaypoints({ gimbalPitchAngle: -90 });
           }}
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {DRONE_MODELS.map((d) => (
-              <SelectItem
-                key={`${d.droneEnumValue}-${d.droneSubEnumValue}`}
-                value={`${d.droneEnumValue}-${d.droneSubEnumValue}`}
-              >
-                {d.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </div>
 
       {selectedDrone && selectedDrone.wpmlSupported === false && (

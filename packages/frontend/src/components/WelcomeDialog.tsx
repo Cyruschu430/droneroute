@@ -5,11 +5,9 @@ import { Button } from "@/components/ui/button";
 const STORAGE_KEY = "missiongrid_welcome_dismissed";
 
 const HIGHLIGHTS = [
-  "CAD eSUA restricted flying zones (daily refresh) + HKAIP AIP SUP notices",
-  "LandsD DTM terrain follow, elevation profile and building clearance warnings",
-  "HKO 9-day wind forecast, daylight window and Cap. 448G limits",
-  "Guided planner for ortho, 3D mesh, 3DGS video and 360 orbit (GSD / overlap)",
-  "DJI KMZ, Litchi CSV, KML, GeoJSON, JSON, CSV export + PDF mission brief",
+  "CAD eSUA RFZ zones, LandsD terrain + building clearance, HKO weather, Cap. 448G checks",
+  "Guided planner for ortho / mesh / 3DGS / 360 + overlap & GSD calculator",
+  "KMZ, Litchi CSV, KML / GeoJSON / CSV exports + PDF mission brief",
 ];
 
 export function WelcomeDialog() {
@@ -73,84 +71,45 @@ export function WelcomeDialog() {
         </div>
 
         {/* Body */}
-        <div className="px-5 pt-4 pb-2 space-y-4">
+        <div className="px-5 pt-4 pb-2 space-y-3">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            A personal secondary development based on DroneRoute (MIT),
-            localized for Hong Kong. Draw a site, let the planner suggest
-            altitude, spacing and overlaps, check airspace and terrain, then
-            export and fly.
+            A personal Hong Kong localized secondary development based on
+            DroneRoute (MIT). Draw a site, let the planner suggest altitude,
+            spacing and overlaps, check airspace and terrain, then export.
           </p>
-
-          <div className="space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Localized for Hong Kong
-            </h3>
-            <ul className="space-y-1">
-              {HIGHLIGHTS.map((h) => (
-                <li
-                  key={h}
-                  className="text-xs text-muted-foreground leading-relaxed pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-cyan-400"
-                >
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Quick start
-            </h3>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  W
-                </kbd>
-                Add waypoint
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  P
-                </kbd>
-                Add POI
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  O
-                </kbd>
-                Orbit template
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  G
-                </kbd>
-                Grid survey
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  C
-                </kbd>
-                Corridor survey
-              </span>
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-muted rounded border border-border">
-                  Esc
-                </kbd>
-                Cancel / deselect
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Open the <span className="text-foreground">? Help</span> button in
-              the header for the full walkthrough, localized features and
-              shortcuts.
-            </p>
-          </div>
+          <ul className="space-y-1">
+            {HIGHLIGHTS.map((h) => (
+              <li
+                key={h}
+                className="text-xs text-muted-foreground leading-relaxed pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-cyan-400"
+              >
+                {h}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-muted-foreground">
+            New here? The 1-minute interactive tour points at every part of the
+            screen.
+          </p>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4">
-          <Button onClick={dismiss} className="w-full h-9 text-sm">
-            Get started
+        <div className="px-5 py-4 flex flex-col gap-2">
+          <Button
+            onClick={() => {
+              dismiss();
+              window.dispatchEvent(new Event("mg:start-tour"));
+            }}
+            className="w-full h-9 text-sm"
+          >
+            Take the 1-min tour
+          </Button>
+          <Button
+            variant="outline"
+            onClick={dismiss}
+            className="w-full h-8 text-xs"
+          >
+            Skip — start planning
           </Button>
         </div>
       </div>
