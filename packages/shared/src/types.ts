@@ -115,6 +115,8 @@ export interface DroneModel {
   sensorId?: string;
   /** false = consumer model; WPML KMZ is not importable, use Litchi CSV. */
   wpmlSupported?: boolean;
+  /** 360° dual fixed lens drone (e.g. Avata 360): gimbal pitch defaults to ±90°. */
+  is360?: boolean;
 }
 
 export interface PayloadModel {
@@ -288,6 +290,16 @@ export const DRONE_MODELS: DroneModel[] = [
     payloads: [{ label: "Built-in camera", payloadEnumValue: 0 }],
   },
   {
+    label: "DJI Avata 360",
+    droneEnumValue: 100,
+    droneSubEnumValue: 11,
+    wpmlSupported: false,
+    is360: true,
+    payloads: [
+      { label: "Dual 360° camera (fixed −90° / +90°)", payloadEnumValue: 0 },
+    ],
+  },
+  {
     label: "DJI Mavic 3 (consumer)",
     droneEnumValue: 77,
     droneSubEnumValue: 3,
@@ -420,6 +432,8 @@ export interface MissionConfig {
   globalHeadingMode: HeadingMode;
   globalTurnMode: TurnMode;
   gimbalPitchMode: GimbalPitchMode;
+  /** false/undefined = every waypoint uses the global flight speed; true = per-waypoint speed overrides allowed. */
+  advancedSpeedMode?: boolean;
 }
 
 // ── Mission ──────────────────────────────────────────────

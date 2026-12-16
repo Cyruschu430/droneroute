@@ -10,6 +10,7 @@ import {
   speedRange,
 } from "@/lib/units";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -28,7 +29,7 @@ import type {
 } from "@droneroute/shared";
 
 export function MissionConfig() {
-  const { config, setConfig } = useMissionStore();
+  const { config, setConfig, waypoints, bulkUpdateWaypoints } = useMissionStore();
   const unitSystem = usePreferencesStore((s) => s.preferences.unitSystem);
 
   const selectedDrone = DRONE_MODELS.find(
@@ -103,10 +104,17 @@ export function MissionConfig() {
         </div>
       )}
 
+      {selectedDrone?.is360 && (
+        <div className="rounded border border-primary/40 bg-primary/10 p-2 text-[11px] text-primary">
+          360° dual-lens drone: two fixed cameras (−90° down / +90° up). New
+          waypoints default to −90° and the gimbal pitch is locked to ±90°.
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Label className="text-xs">
-            Flight speed ({speedLabel(unitSystem)})
+            Global flight speed ({speedLabel(unitSystem)})
           </Label>
           <Input
             type="number"
@@ -145,6 +153,38 @@ export function MissionConfig() {
             className="h-8 text-xs"
           />
         </div>
+      </div>
+
+      <div className="rounded-md border border-border bg-secondary/30 p-2 space-y-1.5">
+        <label className="flex items-start gap-2 text-xs cursor-pointer">
+          <input
+            type="checkbox"
+            checked={!!config.advancedSpeedMode}
+            onChange={(e) => {
+              const on = e.target.checked;
+              setConfig({ advancedSpeedMode: on });
+              if (!on) bulkUpdateWaypoints({ useGlobalSpeed: true });
+            }}
+            className="mt-0.5 accent-[#5e6ad2]"
+          />
+          <span>
+            Advanced — customise speed per waypoint
+            <span className="block text-[10px] text-muted-foreground">
+              Off: every waypoint flies at the global flight speed. On: override
+              speed one by one in the waypoint editor.
+            </span>
+          </span>
+        </label>
+        {waypoints.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => bulkUpdateWaypoints({ useGlobalSpeed: true })}
+            className="w-full h-7 text-[11px]"
+          >
+            Apply global speed to all {waypoints.length} waypoints
+          </Button>
+        )}
       </div>
 
       <div>

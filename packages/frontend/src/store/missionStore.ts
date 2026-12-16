@@ -6,7 +6,7 @@ import type {
   PointOfInterest,
   Obstacle,
 } from "@droneroute/shared";
-import { DEFAULT_MISSION_CONFIG, DEFAULT_WAYPOINT } from "@droneroute/shared";
+import { DEFAULT_MISSION_CONFIG, DEFAULT_WAYPOINT, DRONE_MODELS } from "@droneroute/shared";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import type { TemplateType } from "@/lib/templates";
 
@@ -51,6 +51,7 @@ interface MissionState {
   setConfig: (config: Partial<MissionConfig>) => void;
   addWaypoint: (lat: number, lng: number) => void;
   updateWaypoint: (index: number, updates: Partial<Waypoint>) => void;
+  bulkUpdateWaypoints: (updates: Partial<Waypoint>) => void;
   removeWaypoint: (index: number) => void;
   moveWaypoint: (index: number, lat: number, lng: number) => void;
   selectWaypoint: (index: number | null, mode?: SelectionMode) => void;
@@ -149,12 +150,18 @@ export const useMissionStore = create<MissionState>((set, get) => ({
   addWaypoint: (lat, lng) =>
     set((state) => {
       const index = state.waypoints.length;
+      const model = DRONE_MODELS.find(
+        (d) =>
+          d.droneEnumValue === state.config.droneEnumValue &&
+          d.droneSubEnumValue === state.config.droneSubEnumValue,
+      );
       const newWaypoint: Waypoint = {
         ...DEFAULT_WAYPOINT,
         index,
         name: `Waypoint ${index + 1}`,
         latitude: lat,
         longitude: lng,
+        gimbalPitchAngle: model?.is360 ? -90 : DEFAULT_WAYPOINT.gimbalPitchAngle,
         actions: [],
       };
       return {
@@ -170,6 +177,12 @@ export const useMissionStore = create<MissionState>((set, get) => ({
       waypoints: state.waypoints.map((wp) =>
         wp.index === index ? { ...wp, ...updates } : wp,
       ),
+      dirty: true,
+    })),
+
+  bulkUpdateWaypoints: (updates) =>
+    set((state) => ({
+      waypoints: state.waypoints.map((wp) => ({ ...wp, ...updates })),
       dirty: true,
     })),
 

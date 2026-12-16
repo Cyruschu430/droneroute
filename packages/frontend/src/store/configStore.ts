@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
 interface ConfigState {
   selfHosted: boolean;
   googleClientId: string | null;
-  open3dhkTilesetUrl: string;
+  open3dTilesetUrl: string;
+  open3dTerrainUrl: string;
   defaultMapView: MapViewState;
   loaded: boolean;
   fetchConfig: () => Promise<void>;
@@ -14,7 +15,8 @@ interface ConfigState {
 export const useConfigStore = create<ConfigState>((set) => ({
   selfHosted: true,
   googleClientId: null,
-  open3dhkTilesetUrl: "",
+  open3dTilesetUrl: "",
+  open3dTerrainUrl: "",
   defaultMapView: DEFAULT_MAP_VIEW,
   loaded: false,
 
@@ -23,13 +25,15 @@ export const useConfigStore = create<ConfigState>((set) => ({
       const res = await api.get<{
         selfHosted: boolean;
         googleClientId?: string;
-        open3dhkTilesetUrl?: string;
+        open3dTilesetUrl?: string;
+        open3dTerrainUrl?: string;
         defaultMapView?: MapViewState;
       }>("/config");
       set({
         selfHosted: res.selfHosted,
         googleClientId: res.googleClientId ?? null,
-        open3dhkTilesetUrl: res.open3dhkTilesetUrl ?? "",
+        open3dTilesetUrl: res.open3dTilesetUrl ?? "",
+        open3dTerrainUrl: res.open3dTerrainUrl ?? "",
         defaultMapView: res.defaultMapView ?? DEFAULT_MAP_VIEW,
         loaded: true,
       });
@@ -38,7 +42,8 @@ export const useConfigStore = create<ConfigState>((set) => ({
       set({
         selfHosted: true,
         googleClientId: null,
-        open3dhkTilesetUrl: "",
+        open3dTilesetUrl: "",
+  open3dTerrainUrl: "",
         defaultMapView: DEFAULT_MAP_VIEW,
         loaded: true,
       });

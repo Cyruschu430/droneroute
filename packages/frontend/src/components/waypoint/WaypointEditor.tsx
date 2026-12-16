@@ -23,6 +23,7 @@ import {
   formatHeight,
   speedRange,
 } from "@/lib/units";
+import { DRONE_MODELS } from "@droneroute/shared";
 import type { HeadingMode, TurnMode } from "@droneroute/shared";
 
 /**
@@ -66,6 +67,13 @@ export function WaypointEditorInline({
     updateWaypoint(wp.index, updates);
   };
 
+  const droneModel = DRONE_MODELS.find(
+    (d) =>
+      d.droneEnumValue === config.droneEnumValue &&
+      d.droneSubEnumValue === config.droneSubEnumValue,
+  );
+  const is360 = !!droneModel?.is360;
+
   return (
     <div className="p-3 space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -92,26 +100,42 @@ export function WaypointEditorInline({
             className="h-8 text-xs"
           />
         </div>
-        <div>
-          <Label className="text-xs">Speed ({speedLabel(unitSystem)})</Label>
-          <Input
-            type="number"
-            value={toDisplaySpeed(wp.speed, unitSystem)}
-            onChange={(e) =>
-              update({
-                speed: fromDisplaySpeed(
-                  parseFloat(e.target.value) || 1,
-                  unitSystem,
-                ),
-                useGlobalSpeed: false,
-              })
-            }
-            min={speedRange(unitSystem).min}
-            max={speedRange(unitSystem).max}
-            step={speedRange(unitSystem).step}
-            className="h-8 text-xs"
-          />
-        </div>
+        {config.advancedSpeedMode ? (
+          <div>
+            <Label className="text-xs">Speed ({speedLabel(unitSystem)})</Label>
+            <Input
+              type="number"
+              value={toDisplaySpeed(wp.speed, unitSystem)}
+              onChange={(e) =>
+                update({
+                  speed: fromDisplaySpeed(
+                    parseFloat(e.target.value) || 1,
+                    unitSystem,
+                  ),
+                  useGlobalSpeed: false,
+                })
+              }
+              min={speedRange(unitSystem).min}
+              max={speedRange(unitSystem).max}
+              step={speedRange(unitSystem).step}
+              className="h-8 text-xs"
+            />
+          </div>
+        ) : (
+          <div>
+            <Label className="text-xs">Speed ({speedLabel(unitSystem)})</Label>
+            <div
+              className="h-8 flex items-center px-2 rounded-md border border-border bg-secondary/40 text-xs text-muted-foreground"
+              title="Uses the global flight speed (Mission settings → Advanced to customise per waypoint)"
+            >
+              {toDisplaySpeed(
+                wp.useGlobalSpeed ? config.autoFlightSpeed : wp.speed,
+                unitSystem,
+              )}{" "}
+              {speedLabel(unitSystem)} · global
+            </div>
+          </div>
+        )}
       </div>
 
       <div>
@@ -158,20 +182,42 @@ export function WaypointEditorInline({
             );
           })()}
         </div>
-        <Input
-          type="number"
-          value={wp.gimbalPitchAngle}
-          onChange={(e) =>
-            update({ gimbalPitchAngle: parseFloat(e.target.value) || 0 })
-          }
-          min={-120}
-          max={45}
-          step={5}
-          className="h-8 text-xs"
-        />
-        <div className="text-[10px] text-muted-foreground mt-0.5">
-          -90&deg; = straight down, 0&deg; = horizon
-        </div>
+        {is360 ? (
+          <>
+            <Select
+              value={wp.gimbalPitchAngle >= 0 ? "90" : "-90"}
+              onValueChange={(v) => update({ gimbalPitchAngle: Number(v) })}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="-90">−90° — downward lens</SelectItem>
+                <SelectItem value="90">+90° — upward lens</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="text-[10px] text-muted-foreground mt-0.5">
+              360° drone: two fixed lenses (−90° / +90°), no gimbal movement
+            </div>
+          </>
+        ) : (
+          <>
+            <Input
+              type="number"
+              value={wp.gimbalPitchAngle}
+              onChange={(e) =>
+                update({ gimbalPitchAngle: parseFloat(e.target.value) || 0 })
+              }
+              min={-120}
+              max={45}
+              step={5}
+              className="h-8 text-xs"
+            />
+            <div className="text-[10px] text-muted-foreground mt-0.5">
+              -90&deg; = straight down, 0&deg; = horizon
+            </div>
+          </>
+        )}
       </div>
 
       <div>

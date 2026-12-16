@@ -4,7 +4,7 @@ import { useMissionStore } from "@/store/missionStore";
 import type { SelectionMode } from "@/store/missionStore";
 import { sampleTerrain } from "@/lib/terrain";
 
-const GRAPH_HEIGHT = 100;
+const GRAPH_HEIGHT = 130;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 14;
 const PAD_LEFT = 28;
@@ -266,10 +266,10 @@ export function ElevationGraph() {
     return (
       <div
         ref={containerRef}
-        className="border-t border-border bg-background/50"
+        className="bg-card"
       >
         <button
-          className="flex items-center gap-2 w-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800/40 transition-colors"
+          className="flex items-center gap-2 w-full px-4 py-2 text-[11px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
           onClick={toggleExpanded}
         >
           {expanded ? (
@@ -280,7 +280,7 @@ export function ElevationGraph() {
           Elevation profile
         </button>
         {expanded && (
-          <div className="px-3 py-4 text-[10px] text-muted-foreground text-center">
+          <div className="px-4 py-5 text-[11px] text-muted-foreground text-center">
             Add waypoints to see the elevation profile
           </div>
         )}
@@ -337,10 +337,10 @@ export function ElevationGraph() {
   }
 
   return (
-    <div ref={containerRef} className="border-t border-border bg-background/50">
+    <div ref={containerRef} className="bg-card">
       {/* Pinned header — always visible */}
       <button
-        className="flex items-center gap-2 w-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800/40 transition-colors"
+        className="flex items-center gap-2 w-full px-4 py-2 text-[11px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
         onClick={toggleExpanded}
       >
         {expanded ? (
@@ -350,9 +350,9 @@ export function ElevationGraph() {
         )}
         Elevation profile
         {terrainReady && expanded && (
-          <span className="ml-auto flex items-center gap-2 normal-case tracking-normal font-normal text-[9px] text-zinc-500">
+          <span className="ml-auto flex items-center gap-2 normal-case tracking-normal font-normal text-[10px] text-muted-foreground">
             <span className="flex items-center gap-1">
-              <span className="inline-block w-3 h-0.5 bg-blue-400" /> flight
+              <span className="inline-block w-3 h-0.5 bg-primary" /> flight
             </span>
             <span className="flex items-center gap-1">
               <span className="inline-block w-3 h-2 bg-lime-500/40 border-t border-lime-400" />

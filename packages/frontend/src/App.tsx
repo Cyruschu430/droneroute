@@ -604,7 +604,7 @@ export default function App() {
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-background">
       {/* Sidebar */}
-      <div className="w-88 flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
+      <div className="w-[26rem] mg-sidebar flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
         {/* Header */}
         <div className="p-3 border-b border-border">
           <div className="flex items-center justify-between mb-2.5">
@@ -915,8 +915,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Elevation graph */}
-        <ElevationGraph />
 
         {/* Footer stats with colored icons */}
         <div className="px-3 py-2 border-t border-border flex items-center justify-between">
@@ -1078,10 +1076,15 @@ export default function App() {
           )}
         </div>
       </div>
-      <div className="flex-1 relative">
-        <MapView />
-        <BulkActionToolbar />
-        <WarningsPanel warnings={warnings} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="flex-1 relative min-h-0">
+          <MapView />
+          <BulkActionToolbar />
+          <WarningsPanel warnings={warnings} />
+        </div>
+        <div className="shrink-0 max-h-[45vh] overflow-y-auto">
+          <ElevationGraph />
+        </div>
       </div>
 
       {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}

@@ -10,6 +10,7 @@ import type { LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { BASEMAP_STYLES, type BasemapId } from "@/lib/basemaps";
 import { LayersPanel } from "./LayersPanel";
+import { MeasureWidget } from "./MeasureWidget";
 import { SearchBox } from "./SearchBox";
 import { Open3DScene } from "./Open3DScene";
 import { useConfigStore } from "@/store/configStore";
@@ -342,7 +343,7 @@ export function MapView() {
   // MapLibre view. Default 2D.
   const [is3D, setIs3D] = useState(false);
   const [searchPin, setSearchPin] = useState<{ lng: number; lat: number } | null>(null);
-  const open3dConfigured = useConfigStore((s) => s.open3dhkTilesetUrl);
+  const open3dConfigured = useConfigStore((s) => s.open3dTilesetUrl);
 
   const cursorClass =
     templateMode === "pencil"
@@ -400,8 +401,8 @@ export function MapView() {
         id="main-map"
       >
         <FitBoundsOnLoad />
-        <FlightPath is3D={is3D} />
-        <PoiPointingLines is3D={is3D} />
+        <FlightPath is3D={false} />
+        <PoiPointingLines is3D={false} />
         <TemplateDrawHandler />
         <PencilDrawHandler />
         <CorridorDrawHandler />
@@ -411,28 +412,29 @@ export function MapView() {
           <ObstaclePolygon key={obstacle.id} obstacle={obstacle} />
         ))}
         {visibleWaypoints.map((wp) => (
-          <WaypointMarker key={wp.index} waypoint={wp} is3D={is3D} />
+          <WaypointMarker key={wp.index} waypoint={wp} is3D={false} />
         ))}
         {selectedWaypointIndices.size === 1 &&
           (() => {
             const idx = [...selectedWaypointIndices][0];
             const wp = waypoints.find((w) => w.index === idx);
             return wp ? (
-              <CameraFrustum waypoint={wp} pois={pois} is3D={is3D} />
+              <CameraFrustum waypoint={wp} pois={pois} is3D={false} />
             ) : null;
           })()}
         {pois.map((poi) => (
-          <PoiMarker key={poi.id} poi={poi} is3D={is3D} />
+          <PoiMarker key={poi.id} poi={poi} is3D={false} />
         ))}
 
         {!is3D && (
           <>
-            <div className="absolute top-4 left-4 z-20 flex items-start gap-2">
+            <div className="absolute top-4 left-[6.75rem] z-20 flex items-start gap-2">
               <SearchBox
                 onPick={(hit) => setSearchPin(hit ? { lng: hit.lng, lat: hit.lat } : null)}
               />
               <LayersPanel basemap={basemap} onBasemapChange={setBasemap} />
             </div>
+            <MeasureWidget />
             {searchPin && (
               <Source
                 id="search-pin"
@@ -467,8 +469,8 @@ export function MapView() {
 
       {is3D && <Open3DScene />}
 
-      {/* 2D / 3D reference toggle */}
-      <div className="absolute bottom-4 left-4 z-20 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0d0e11]/95">
+      {/* 2D / 3D reference toggle — top-left corner */}
+      <div className="absolute top-4 left-4 z-30 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0b0c0e]/95">
         <button
           className={`px-3 h-8 text-xs ${!is3D ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}
           onClick={() => setIs3D(false)}
@@ -478,7 +480,7 @@ export function MapView() {
         <button
           className={`px-3 h-8 text-xs ${is3D ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}
           onClick={() => setIs3D(true)}
-          title="LandsD 3D Visualisation Map (Open3Dhk) reference"
+          title="LandsD 3D Visualisation Map — non-textured models (Open3Dhk)"
           disabled={!open3dConfigured}
           style={!open3dConfigured ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
         >

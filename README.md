@@ -34,8 +34,12 @@ Live: **https://droneroute.cyruschu.com/**
 - **Map search** — Hong Kong Address Lookup Service (ALS) address / building
   lookup with fly-to and pin.
 - **3D toggle** — switches the map to the LandsD 3D Visualisation Map
-  (Open3Dhk Cesium 3D Tiles) with the mission route drawn on top.
-- **Drone models** — 30 DJI models including consumer and older models
+  (Open3Dhk non-textured 3D models) with the mission route drawn on top.
+- **Measure widgets** — distance, area and terrain elevation (HK DTM) on the map.
+- **Global flight speed** — one speed for all waypoints; an Advanced toggle
+  enables per-waypoint overrides. DJI Avata 360 (dual-lens 360°) defaults the
+  gimbal pitch to ±90°.
+- **Drone models** — 31 DJI models including consumer and older models
   (Mini 2 SE, Lito X1, Avata …) with a warning when WPML is not supported.
 - **Guided planner** — pick a deliverable (orthophoto, 3D mesh, 3DGS from
   video, 360 orbit), enter a target GSD or overlaps, and get altitude, line

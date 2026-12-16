@@ -40,11 +40,13 @@ function loadCesium(): Promise<any> {
 }
 
 /**
- * 3D mode of the main map: LandsD 3D Visualisation Map (Open3Dhk Cesium 3D
- * Tiles, proxied through /api/open3d/*) with the mission route drawn on top.
+ * 3D mode of the main map: LandsD 3D Visualisation Map — non-textured models
+ * (Open3Dhk `t_bi_f1` buildings + `t_t_f1` terrain, proxied through
+ * /api/open3d-nt/*) for lighter rendering, with the mission route on top.
  */
 export function Open3DScene() {
-  const tilesetUrl = useConfigStore((s) => s.open3dhkTilesetUrl);
+  const tilesetUrl = useConfigStore((s) => s.open3dTilesetUrl);
+  const terrainUrl = useConfigStore((s) => s.open3dTerrainUrl);
   const waypoints = useMissionStore((s) => s.waypoints);
   const pois = useMissionStore((s) => s.pois);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -78,11 +80,25 @@ export function Open3DScene() {
         });
         viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#0b1220");
         viewer.scene.skyAtmosphere.show = false;
+        // ponytail: non-textured terrain branch is 160M+ vertices, far heavier
+        // than the buildings branch — load buildings only, coarse refinement
+        // (SSE 64) and a 256 MB tile cache cap so streaming stays light.
         const tileset = await Cesium.Cesium3DTileset.fromUrl(tilesetUrl, {
-          maximumScreenSpaceError: 24,
+          maximumScreenSpaceError: 64,
+          maximumMemoryUsage: 256,
         });
+        const terrain = null;
         if (cancelled) return;
+        // Non-textured tiles: flat pale material so the white model reads on the dark globe
+        try {
+          tileset.style = new Cesium.Cesium3DTileStyle({
+            color: "color('#c9ced8', 0.95)",
+          });
+        } catch {
+          /* styling optional */
+        }
         viewer.scene.primitives.add(tileset);
+        if (terrain) viewer.scene.primitives.add(terrain);
 
         // Route clamped to the 3D terrain / mesh, plus waypoint points and POIs
         if (waypoints.length >= 2) {
@@ -154,7 +170,7 @@ export function Open3DScene() {
         /* ignore */
       }
     };
-  }, [tilesetUrl, waypoints, pois]);
+  }, [tilesetUrl, terrainUrl, waypoints, pois]);
 
   return (
     <div className="absolute inset-0 z-[5] bg-[#0b1220]">
@@ -164,7 +180,7 @@ export function Open3DScene() {
             <p className="text-sm font-medium text-foreground">3D reference not configured</p>
             <p>
               Set <code>OPEN3DHK_KEY</code> in the server <code>.env</code> to enable the
-              LandsD 3D Visualisation Map.
+              LandsD 3D Visualisation Map (non-textured models).
             </p>
           </div>
         </div>
@@ -176,13 +192,13 @@ export function Open3DScene() {
       )}
       {status === "loading" && (
         <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
-          Loading LandsD 3D Visualisation Map…
+          Loading LandsD non-textured 3D map…
         </div>
       )}
       <div ref={containerRef} className={`absolute inset-0 ${status === "ready" ? "" : "hidden"}`} />
       {status === "ready" && (
         <div className="absolute bottom-1 left-2 z-10 text-[10px] text-white/50 pointer-events-none">
-          3D reference: LandsD 3D Visualisation Map (Open3Dhk) · route clamped to terrain
+          3D reference: LandsD 3D Visualisation Map · non-textured models (Open3Dhk) · route clamped
         </div>
       )}
     </div>

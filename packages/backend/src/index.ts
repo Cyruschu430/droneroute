@@ -86,45 +86,53 @@ app.get("/api/config", (_req, res) => {
     selfHosted,
     googleClientId: selfHosted ? undefined : process.env.GOOGLE_CLIENT_ID,
     defaultMapView: resolveDefaultMapView(),
-    open3dhkTilesetUrl:
-      process.env.OPEN3DHK_TILESET_URL ||
-      (process.env.OPEN3DHK_KEY ? "/api/open3d/tileset.json" : ""),
+    open3dTilesetUrl:
+      process.env.OPEN3D_NT_TILESET ||
+      (process.env.OPEN3DHK_KEY ? "/api/open3d-nt/t_bi_f1/tileset.json" : ""),
+    open3dTerrainUrl:
+      process.env.OPEN3D_NT_TERRAIN ||
+      (process.env.OPEN3DHK_KEY ? "/api/open3d-nt/t_t_f1/tileset.json" : ""),
   });
 });
 
-// Open3Dhk 3D tiles proxy (Cesium fetches relative tileset URIs, and the
-// upstream requires ?key= on every request — proxy keeps the key server-side
-// and avoids CORS).
-app.get("/api/open3d/{*splat}", async (req, res) => {
-  const key = process.env.OPEN3DHK_KEY;
-  if (!key) {
-    res.status(404).json({ error: "Open3Dhk key not configured" });
-    return;
-  }
-  const splat = (req.params as { splat?: string | string[] }).splat;
-  const rel = Array.isArray(splat) ? splat.join("/") : String(splat ?? "");
-  if (!rel || rel.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(rel)) {
-    res.status(400).json({ error: "Bad tileset path" });
-    return;
-  }
-  try {
-    const upstream = await fetch(
-      `https://data.map.gov.hk/api/3d-data/meshmodel/WGS84/${rel}?key=${encodeURIComponent(key)}`,
-      { signal: AbortSignal.timeout(30000) },
-    );
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    res.status(upstream.status);
-    res.set(
-      "Content-Type",
-      upstream.headers.get("content-type") || "application/octet-stream",
-    );
-    res.set("Cache-Control", "public, max-age=3600");
-    res.send(buf);
-  } catch (err) {
-    console.error("Open3Dhk proxy error:", err);
-    res.status(502).json({ error: "Open3Dhk upstream unavailable" });
-  }
-});
+// Open3Dhk 3D tiles proxy. Upstream requires ?key= on every request; the
+// proxy keeps the key server-side and avoids CORS.
+//  - /api/open3d/*    textured mesh models (meshmodel/WGS84)
+//  - /api/open3d-nt/* non-textured models (3dtiles/t_bi_f1 buildings, t_t_f1 terrain)
+function open3dProxy(base: string) {
+  return async (req: import("express").Request, res: import("express").Response) => {
+    const key = process.env.OPEN3DHK_KEY;
+    if (!key) {
+      res.status(404).json({ error: "Open3Dhk key not configured" });
+      return;
+    }
+    const splat = (req.params as { splat?: string | string[] }).splat;
+    const rel = Array.isArray(splat) ? splat.join("/") : String(splat ?? "");
+    if (!rel || rel.includes("..") || !/^[A-Za-z0-9._/+-]+$/.test(rel)) {
+      res.status(400).json({ error: "Bad tileset path" });
+      return;
+    }
+    try {
+      const upstream = await fetch(
+        `${base}/${rel}?key=${encodeURIComponent(key)}`,
+        { signal: AbortSignal.timeout(30000), headers: { "User-Agent": "MissionGrid/1.0" } },
+      );
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.status(upstream.status);
+      res.set(
+        "Content-Type",
+        upstream.headers.get("content-type") || "application/octet-stream",
+      );
+      res.set("Cache-Control", "public, max-age=3600");
+      res.send(buf);
+    } catch (err) {
+      console.error("Open3Dhk proxy error:", err);
+      res.status(502).json({ error: "Open3Dhk upstream unavailable" });
+    }
+  };
+}
+app.get("/api/open3d/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/meshmodel/WGS84"));
+app.get("/api/open3d-nt/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/3dtiles"));
 
 // SPA fallback (Express 5 syntax)
 app.get("/{*splat}", (_req, res) => {

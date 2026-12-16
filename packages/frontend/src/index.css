@@ -98,3 +98,13 @@ body {
 .section-expand {
   animation: section-expand 0.18s ease-out;
 }
+
+
+/* Wider sidebar: scale small type up for legibility */
+.mg-sidebar { font-size: 13px; }
+.mg-sidebar .text-xs { font-size: 13px; line-height: 1.45; }
+.mg-sidebar .text-sm { font-size: 14.5px; }
+.mg-sidebar .text-\[10px\] { font-size: 11.5px; }
+.mg-sidebar .text-\[11px\] { font-size: 12.5px; }
+.mg-sidebar .text-\[9px\] { font-size: 10.5px; }
+.mg-sidebar .text-\[10\.5px\] { font-size: 12px; }
