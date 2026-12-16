@@ -55,6 +55,8 @@ export function MissionConfig() {
                 droneSubEnumValue: model.droneSubEnumValue,
                 payloadEnumValue: model.payloads[0]?.payloadEnumValue || 0,
               });
+              // 360° drone: fixed ±90° lenses — pin existing waypoints too
+              if (model.is360) bulkUpdateWaypoints({ gimbalPitchAngle: -90 });
             }
           }}
         >

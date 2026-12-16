@@ -222,9 +222,20 @@ export const HK_A2: HkCategory = {
   maxSpeedKmh: 50,
 };
 
-/** Only the Mini 4 Pro in the model list is A1; the rest are > 250 g. */
-export function hkCategoryForDrone(droneEnumValue: number): HkCategory {
-  return droneEnumValue === 100 ? HK_A1 : HK_A2;
+/**
+ * Cap. 448G category from the model list.
+ * Category A1 = ≤250 g: Mini line (sub 0–5) and Neo (8). Everything else —
+ * Avata / Avata 2 / Avata 360 / Antigravity A1, Lito (weight unconfirmed),
+ * Mavic 3 consumer and above — is treated as A2 (the safer, stricter limit).
+ */
+const A1_SUBS = new Set([0, 1, 2, 3, 4, 5, 8]);
+export function hkCategoryForDrone(
+  droneEnumValue: number,
+  droneSubEnumValue = 0,
+): HkCategory {
+  return droneEnumValue === 100 && A1_SUBS.has(droneSubEnumValue)
+    ? HK_A1
+    : HK_A2;
 }
 
 // ── Deliverables ─────────────────────────────────────────
@@ -579,7 +590,7 @@ export function hkComplianceFindings(
 ): HkFinding[] {
   const out: HkFinding[] = [];
   if (waypoints.length === 0) return out;
-  const cat = hkCategoryForDrone(config.droneEnumValue);
+  const cat = hkCategoryForDrone(config.droneEnumValue, config.droneSubEnumValue);
 
   if (config.heightMode !== "EGM96") {
     const maxH = Math.max(...waypoints.map((w) => w.height));

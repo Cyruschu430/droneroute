@@ -27,8 +27,19 @@ export function useBuildingClearance(
   waypoints: Wp[],
   config: Cfg,
 ): { id: string; message: string }[] {
+  // Backend caps building queries at 0.05° — skip wide missions and say so
+  const tooWide = useMemo(() => {
+    if (waypoints.length === 0) return false;
+    const lats = waypoints.map((w) => w.latitude);
+    const lngs = waypoints.map((w) => w.longitude);
+    return (
+      Math.max(...lngs) - Math.min(...lngs) > 0.04 ||
+      Math.max(...lats) - Math.min(...lats) > 0.04
+    );
+  }, [waypoints]);
+
   const bboxKey = useMemo(() => {
-    if (waypoints.length === 0) return "";
+    if (waypoints.length === 0 || tooWide) return "";
     let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
     for (const w of waypoints) {
       if (w.latitude < minLat) minLat = w.latitude;
@@ -41,7 +52,7 @@ export function useBuildingClearance(
     return [minLng - padLng, minLat - pad, maxLng + padLng, maxLat + pad]
       .map((v) => v.toFixed(4))
       .join(",");
-  }, [waypoints]);
+  }, [waypoints, tooWide]);
 
   const [buildings, setBuildings] = useState<{ key: string; features: BuildingFeature[] } | null>(null);
   useEffect(() => {
@@ -102,14 +113,20 @@ export function useBuildingClearance(
     return checkBuildingClearance(waypoints, altitudes, buildings.features);
   }, [buildings, waypoints, dem, config.heightMode]);
 
-  return useMemo(
-    () =>
-      hits.slice(0, 5).map((h) => ({
-        id: `building-wp-${h.waypointIndex}`,
-        message: `WP ${h.waypointIndex + 1}: ${h.waypointAltitudeM.toFixed(0)} m reaches ${h.buildingTopM.toFixed(0)} m ${h.buildingName} ${
-          h.inside ? "(inside footprint)" : `(${Math.round(h.distanceM)} m away)`
-        } — stay ≥ 10 m above the roof`,
-      })),
-    [hits],
-  );
+  return useMemo(() => {
+    const out = hits.slice(0, 5).map((h) => ({
+      id: `building-wp-${h.waypointIndex}`,
+      message: `WP ${h.waypointIndex + 1}: ${h.waypointAltitudeM.toFixed(0)} m reaches ${h.buildingTopM.toFixed(0)} m ${h.buildingName} ${
+        h.inside ? "(inside footprint)" : `(${Math.round(h.distanceM)} m away)`
+      } — stay ≥ 10 m above the roof`,
+    }));
+    if (tooWide) {
+      out.unshift({
+        id: "building-coverage",
+        message:
+          "Building clearance not checked — mission spans over ~4 km (LandsD footprints are queried in ≤ 0.05° boxes; split the survey or check individual sites)",
+      });
+    }
+    return out;
+  }, [hits, tooWide]);
 }

@@ -561,7 +561,11 @@ export const useMissionStore = create<MissionState>((set, get) => ({
       missionId: data.id || null,
       missionName: data.name,
       config: data.config,
-      waypoints: data.waypoints,
+      waypoints: data.config.advancedSpeedMode
+        ? data.waypoints
+        : data.waypoints.map((wp) =>
+            wp.useGlobalSpeed ? wp : { ...wp, useGlobalSpeed: true },
+          ),
       pois: data.pois || [],
       obstacles: data.obstacles || [],
       selectedWaypointIndices: new Set<number>(),

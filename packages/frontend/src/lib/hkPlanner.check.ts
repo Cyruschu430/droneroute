@@ -53,7 +53,9 @@ if (!rings.waypoints.every((w) => w.gimbalPitchAngle === -35 && w.speed === 2.8)
   throw new Error("ring waypoint params wrong");
 
 // HK categories
-if (hkCategoryForDrone(100).id !== "A1") throw new Error("Mini 4 Pro should be A1");
+if (hkCategoryForDrone(100, 0).id !== "A1") throw new Error("Mini 4 Pro should be A1");
+if (hkCategoryForDrone(100, 11).id !== "A2" || hkCategoryForDrone(100, 9).id !== "A2") throw new Error("Avata / Avata 360 should be A2");
+if (hkCategoryForDrone(100, 8).id !== "A1") throw new Error("Neo should be A1");
 if (hkCategoryForDrone(77).maxAglM !== 91) throw new Error("Mavic 3E should be A2 (91 m)");
 if (droneMaxWindMs(100) !== 10.7) throw new Error("wind rating wrong");
 
