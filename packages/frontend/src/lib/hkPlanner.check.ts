@@ -14,6 +14,7 @@ import {
   bakeTerrainFollow,
   computeOverlap,
   estimateLineSpacing,
+  computeVideoOverlap,
 } from "./hkPlanner";
 import { textToPdf } from "./pdf";
 import type { MissionConfig, Waypoint } from "@droneroute/shared";
@@ -142,4 +143,26 @@ const sx = /startxref\n(\d+)/.exec(pdfText);
 if (!sx || pdfText.slice(Number(sx[1]), Number(sx[1]) + 4) !== "xref")
   throw new Error("PDF xref offset invalid");
 
-console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, 3DGS, compliance, Litchi CSV, terrain bake, PDF)");
+// Video-to-3DGS overlap: 4/3" 20MP at 30 m, 2.8 m/s, 3 fps extract
+const vv = computeVideoOverlap({
+  sensor: s22, altitudeM: 30, speedMs: 2.8, extractFps: 3,
+  lineSpacingM: 10, capture: "video", targetOverlap: 0.8,
+})!;
+if (Math.abs(vv.frameSpacingM - 0.933) > 0.02) throw new Error(`frame spacing wrong: ${vv.frameSpacingM}`);
+if (vv.forwardOverlap! < 0.95) throw new Error(`video forward overlap wrong: ${vv.forwardOverlap}`);
+if (Math.abs(vv.maxSpeedMs! - 0.2 * 31.66 * 3) > 0.5) throw new Error(`max speed wrong: ${vv.maxSpeedMs}`);
+const v360 = computeVideoOverlap({
+  sensor: s22, altitudeM: 30, speedMs: 2.8, extractFps: 3,
+  lineSpacingM: null, capture: "video360", targetOverlap: 0.8,
+})!;
+if (v360.footprintAlongM !== 60 || v360.forwardOverlap! < 0.97)
+  throw new Error(`360 overlap wrong: ${JSON.stringify(v360)}`);
+// Slow speed must flag below-target overlap with an fps recommendation
+const slow = computeVideoOverlap({
+  sensor: s22, altitudeM: 30, speedMs: 15, extractFps: 1,
+  lineSpacingM: null, capture: "video", targetOverlap: 0.8,
+})!;
+if (slow.forwardOverlap! >= 0.8 || !slow.notes.some((n) => /raise extraction/.test(n)))
+  throw new Error(`low-overlap note missing: ${JSON.stringify(slow)}`);
+
+console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, compliance, Litchi CSV, terrain bake, PDF)");

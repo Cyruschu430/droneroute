@@ -197,7 +197,7 @@ export function hkCategoryForDrone(droneEnumValue: number): HkCategory {
 
 // ── Deliverables ─────────────────────────────────────────
 
-export type Deliverable = "ortho" | "mesh" | "3dgs" | "video";
+export type Deliverable = "ortho" | "mesh" | "3dgs" | "video" | "video3dgs-orbit" | "video3dgs-grid";
 
 export interface DeliverablePreset {
   id: Deliverable;
@@ -210,6 +210,9 @@ export interface DeliverablePreset {
   trigger: "distance" | "time";
   summary: string;
   notes: string[];
+  /** photo = stills with trigger; video / video360 = continuous capture. */
+  capture: "photo" | "video" | "video360";
+  crosshatch?: boolean;
 }
 
 export const DELIVERABLES: DeliverablePreset[] = [
@@ -222,6 +225,7 @@ export const DELIVERABLES: DeliverablePreset[] = [
     gimbalPitch: -90,
     speedMs: 5,
     trigger: "distance",
+    capture: "photo",
     summary: "Nadir grid at constant AGL; distance-triggered photos.",
     notes: ["70–80 % forward / 60–70 % side overlap", "Gimbal −90°, terrain follow if the site is sloped"],
   },
@@ -234,6 +238,8 @@ export const DELIVERABLES: DeliverablePreset[] = [
     gimbalPitch: -90,
     speedMs: 5,
     trigger: "distance",
+    capture: "photo",
+    crosshatch: true,
     summary: "Nadir grid + perpendicular crosshatch (or a 45° oblique pass on site).",
     notes: ["Crosshatch doubles coverage and vertical accuracy", "Enterprise models can fly Smart Oblique instead"],
   },
@@ -246,6 +252,7 @@ export const DELIVERABLES: DeliverablePreset[] = [
     gimbalPitch: -35,
     speedMs: 2.8,
     trigger: "time",
+    capture: "video360",
     summary: "Slow oblique rings around the subject (360 lens, 8K60 video).",
     notes: [
       "Lens mode 360°, 8K, 60 fps, shutter 1/1000–1/1600 s, ISO 100–400, fixed WB, no ND in typical light",
@@ -263,8 +270,46 @@ export const DELIVERABLES: DeliverablePreset[] = [
     gimbalPitch: -30,
     speedMs: 5,
     trigger: "distance",
+    capture: "video",
     summary: "Orbit around a POI with the camera aimed at the centre.",
     notes: ["Heading fixed toward POI (use the POI the template creates)"],
+  },
+  {
+    id: "video3dgs-orbit",
+    label: "3DGS from video (wide-angle orbit)",
+    forTemplate: "orbit",
+    forwardOverlap: 0.85,
+    sideOverlap: 0.8,
+    gimbalPitch: -30,
+    speedMs: 2.8,
+    trigger: "time",
+    capture: "video",
+    summary: "Continuous 4K/60 video on oblique rings; extract frames (2–3 fps) for COLMAP / 3DGS.",
+    notes: [
+      "Standard wide-angle camera, 30° downward gimbal, 2 rings (low 30 m / high 45 m)",
+      "Speed 8–12 km/h (2.2–3.3 m/s) — slow enough to avoid rolling-shutter smear",
+      "Extract 2–3 fps (frame spacing ≈ 0.9–1.4 m at 2.8 m/s); overlap along the ring is >90 %",
+      "Keep the speed steady round the ring; pause at each waypoint if the gimbal re-aims",
+    ],
+  },
+  {
+    id: "video3dgs-grid",
+    label: "3DGS from video (wide-angle grid)",
+    forTemplate: "grid",
+    forwardOverlap: 0.85,
+    sideOverlap: 0.8,
+    gimbalPitch: -60,
+    speedMs: 2.8,
+    trigger: "time",
+    capture: "video",
+    crosshatch: true,
+    summary: "Slow crosshatch grid with continuous video (60 fps); extract frames for 3DGS.",
+    notes: [
+      "40–60 m oblique gimbal (−60°), crosshatch (two perpendicular passes)",
+      "Speed 8–12 km/h (2.2–3.3 m/s); frame extraction 2–3 fps",
+      "Side overlap depends on line spacing — keep lines ≤ footprint × (1 − side overlap)",
+      "Video mode: no still-photo trigger; confirm the camera is recording between passes",
+    ],
   },
 ];
 
@@ -666,6 +711,81 @@ export function computeOverlap(
     sideOverlap,
     headingDeg: lines?.headingDeg ?? null,
     lines: lines?.lines ?? 0,
+    notes,
+  };
+}
+
+
+// ── Video-to-3DGS overlap (continuous capture) ───────────
+
+export interface VideoOverlapResult {
+  frameSpacingM: number;
+  footprintAlongM: number;
+  footprintAcrossM: number;
+  forwardOverlap: number | null;
+  sideOverlap: number | null;
+  /** Speed ceiling (m/s) that still meets the target overlap at this fps. */
+  maxSpeedMs: number | null;
+  /** Extraction fps needed to meet the target overlap at the chosen speed. */
+  neededExtractFps: number | null;
+  notes: string[];
+}
+
+/**
+ * Overlap for video-based 3DGS. Continuous capture has no photo interval:
+ * the effective along-track spacing is speed / extractFps (the fps at which
+ * frames are pulled for COLMAP / 3DGS training).
+ *
+ * Standard wide-angle lens: footprint from sensor geometry at the altitude.
+ * 360° lens: nadir hemisphere → ground footprint diameter ≈ 2 × altitude.
+ */
+export function computeVideoOverlap(args: {
+  sensor: SensorSpec;
+  altitudeM: number;
+  speedMs: number;
+  extractFps: number;
+  lineSpacingM?: number | null;
+  capture: "video" | "video360";
+  targetOverlap?: number;
+}): VideoOverlapResult | null {
+  const { sensor, altitudeM, speedMs, extractFps, lineSpacingM, capture } = args;
+  if (!(altitudeM > 0) || !(speedMs > 0) || !(extractFps > 0)) return null;
+  const target = args.targetOverlap ?? 0.8;
+  const fpAcross = capture === "video360" ? altitudeM * 2 : (sensor.sensorWmm / sensor.focalMm) * altitudeM;
+  const fpAlong = capture === "video360" ? altitudeM * 2 : (sensor.sensorHmm / sensor.focalMm) * altitudeM;
+  const frameSpacingM = speedMs / extractFps;
+  const forwardOverlap = Math.max(-1, Math.min(1, 1 - frameSpacingM / fpAlong));
+  const sideOverlap =
+    lineSpacingM != null && lineSpacingM > 0
+      ? Math.max(-1, Math.min(1, 1 - lineSpacingM / fpAcross))
+      : null;
+  const maxSpeedMs = (1 - target) * fpAlong * extractFps;
+  const neededExtractFps = speedMs / ((1 - target) * fpAlong);
+  const notes: string[] = [];
+  if (capture === "video360") {
+    notes.push("360° lens: nadir footprint ≈ 2 × altitude; overlap is rarely the limit — watch motion blur, exposure lock and stitching seams.");
+  } else {
+    notes.push("Standard lens: extract 2–3 fps from 60 fps footage for COLMAP / 3DGS; keep speed steady (8–12 km/h).");
+  }
+  if (forwardOverlap < target) {
+    notes.push(
+      `Forward overlap ${Math.round(forwardOverlap * 100)}% < target ${Math.round(target * 100)}% — raise extraction to ${neededExtractFps.toFixed(1)} fps or slow to ${maxSpeedMs.toFixed(1)} m/s.`,
+    );
+  }
+  if (sideOverlap != null && sideOverlap < 0.6) {
+    notes.push("Side overlap below 60% — tighten line spacing (more flight lines).");
+  }
+  if (capture === "video360" && sideOverlap == null) {
+    notes.push("Fly a closed ring / crosshatch so every side of the subject is seen from at least two directions.");
+  }
+  return {
+    frameSpacingM,
+    footprintAlongM: fpAlong,
+    footprintAcrossM: fpAcross,
+    forwardOverlap,
+    sideOverlap,
+    maxSpeedMs,
+    neededExtractFps,
     notes,
   };
 }

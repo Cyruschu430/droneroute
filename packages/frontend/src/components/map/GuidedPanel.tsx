@@ -12,6 +12,7 @@ import {
   deliverableFor,
   planGrid,
   build3dgsOrbit,
+  computeVideoOverlap,
   type Deliverable,
   type SensorSpec,
 } from "@/lib/hkPlanner";
@@ -69,6 +70,10 @@ export function GuidedPanel({
   const [sidePct, setSidePct] = useState(Math.round(compatible.sideOverlap * 100));
   const [points, setPoints] = useState(12);
   const [terrainFollow, setTerrainFollow] = useState(terrainFollowEnabled());
+  const [extractFps, setExtractFps] = useState(() =>
+    Number(localStorage.getItem("hk_video_extract_fps") || "3"),
+  );
+  const [videoSpeed, setVideoSpeed] = useState(preset.speedMs);
   const [aiText, setAiText] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProposal, setAiProposal] = useState<{
@@ -133,13 +138,32 @@ export function GuidedPanel({
     const p = deliverableFor(id);
     setFwdPct(Math.round(p.forwardOverlap * 100));
     setSidePct(Math.round(p.sideOverlap * 100));
+    setVideoSpeed(p.speedMs);
   };
+
+  const videoPlan =
+    compatible.capture !== "photo"
+      ? computeVideoOverlap({
+          sensor,
+          altitudeM: altitude,
+          speedMs: videoSpeed,
+          extractFps,
+          lineSpacingM: kind === "grid" ? plan.lineSpacingM : null,
+          capture: compatible.capture,
+          targetOverlap: fwdPct / 100,
+        })
+      : null;
 
   const rememberPlan = () => {
     try {
       localStorage.setItem("hk_photo_interval_m", String(plan.alongSpacingM.toFixed(2)));
       localStorage.setItem("hk_trigger", compatible.trigger);
       localStorage.setItem("hk_plan_notes", JSON.stringify(compatible.notes));
+      localStorage.setItem("hk_capture_mode", compatible.capture);
+      if (compatible.capture !== "photo") {
+        localStorage.setItem("hk_video_extract_fps", String(extractFps));
+        localStorage.setItem("hk_video_speed", String(videoSpeed));
+      }
     } catch {
       /* storage unavailable — fine */
     }
@@ -152,10 +176,10 @@ export function GuidedPanel({
       ...gridParams,
       altitude,
       spacingM: Math.max(3, Math.round(plan.lineSpacingM * 10) / 10),
-      addPhotos: true,
-      crosshatch: compatible.id === "mesh",
+      addPhotos: compatible.capture === "photo",
+      crosshatch: !!compatible.crosshatch,
     });
-    setConfig({ autoFlightSpeed: preset.speedMs });
+    setConfig({ autoFlightSpeed: compatible.capture === "photo" ? preset.speedMs : videoSpeed });
     toast.success(
       `${compatible.label}: ${altitude} m, ${plan.lineSpacingM.toFixed(1)} m line spacing, GSD ${plan.gsdCmPx.toFixed(2)} cm/px`,
     );
@@ -164,21 +188,22 @@ export function GuidedPanel({
   const make3dgs = async () => {
     if (!orbitParams) return;
     rememberPlan();
+    const ringSpeed = compatible.capture === "photo" ? preset.speedMs : videoSpeed;
     let { waypoints, pois } = build3dgsOrbit({
       center: orbitParams.center,
       radiusM: orbitParams.radiusM,
       altitudeM: altitude,
       pointsPerRing: points,
       gimbalPitch: preset.gimbalPitch,
-      speedMs: preset.speedMs,
+      speedMs: ringSpeed,
       clockwise: orbitParams.clockwise,
     });
     if (terrainFollow) {
       waypoints = await applyTerrainFollow(waypoints);
     }
     appendWaypoints(waypoints, pois);
-    setConfig({ autoFlightSpeed: preset.speedMs });
-    toast.success(`3DGS rings added: ${waypoints.length} waypoints at ${preset.speedMs} m/s`);
+    setConfig({ autoFlightSpeed: ringSpeed });
+    toast.success(`3DGS rings added: ${waypoints.length} waypoints at ${ringSpeed} m/s`);
     onCancel?.();
   };
 
@@ -186,7 +211,7 @@ export function GuidedPanel({
     if (!orbitParams || !onOrbitChange) return;
     rememberPlan();
     onOrbitChange({ ...orbitParams, altitude, numPoints: points });
-    setConfig({ autoFlightSpeed: preset.speedMs });
+    setConfig({ autoFlightSpeed: compatible.capture === "photo" ? preset.speedMs : videoSpeed });
   };
 
   if (options.length === 0) return null;
@@ -315,7 +340,34 @@ export function GuidedPanel({
             onChange={(e) => setAltitude(Number(e.target.value) || 0)}
           />
         </div>
-        {kind === "grid" ? (
+        {compatible.capture !== "photo" ? (
+          <>
+            <div>
+              <Label className="text-[10px]">Video speed (m/s)</Label>
+              <input
+                type="number"
+                step="0.1"
+                min={1}
+                max={15}
+                className="w-full h-7 text-xs rounded border border-border bg-background px-1.5"
+                value={videoSpeed}
+                onChange={(e) => setVideoSpeed(Number(e.target.value) || 0)}
+              />
+            </div>
+            <div>
+              <Label className="text-[10px]">Frame extract (fps)</Label>
+              <input
+                type="number"
+                step="0.5"
+                min={0.5}
+                max={10}
+                className="w-full h-7 text-xs rounded border border-border bg-background px-1.5"
+                value={extractFps}
+                onChange={(e) => setExtractFps(Number(e.target.value) || 1)}
+              />
+            </div>
+          </>
+        ) : kind === "grid" ? (
           <>
             <div>
               <Label className="text-[10px]">Forward overlap %</Label>
@@ -363,8 +415,38 @@ export function GuidedPanel({
         <span>Speed: <b className="text-foreground">{preset.speedMs} m/s</b></span>
         <span>Frame every: <b className="text-foreground">{plan.frameIntervalS.toFixed(2)} s</b></span>
         <span className="col-span-2">
-          Gimbal: <b className="text-foreground">{compatible.gimbalPitch}°</b> · Trigger: <b className="text-foreground">{compatible.trigger}</b>
+          Gimbal: <b className="text-foreground">{compatible.gimbalPitch}°</b> ·{" "}
+          {compatible.capture === "photo" ? (
+            <>Trigger: <b className="text-foreground">{compatible.trigger}</b></>
+          ) : (
+            <>Capture: <b className="text-foreground">{compatible.capture === "video360" ? "360° video" : "video"}</b></>
+          )}
         </span>
+        {videoPlan && (
+          <>
+            <span>
+              Frame spacing: <b className="text-foreground">{videoPlan.frameSpacingM.toFixed(2)} m</b>
+            </span>
+            <span>
+              Forward overlap:{" "}
+              <b className={videoPlan.forwardOverlap! >= 0.8 ? "text-emerald-400" : videoPlan.forwardOverlap! >= 0.6 ? "text-amber-400" : "text-red-400"}>
+                {Math.round(videoPlan.forwardOverlap! * 100)}%
+              </b>
+            </span>
+            <span className="col-span-2">
+              Side overlap:{" "}
+              {videoPlan.sideOverlap != null ? (
+                <b className={videoPlan.sideOverlap >= 0.6 ? "text-emerald-400" : "text-amber-400"}>
+                  {Math.round(videoPlan.sideOverlap * 100)}%
+                </b>
+              ) : (
+                <b className="text-muted-foreground">ring — no parallel lines</b>
+              )}{" "}
+              · overlap limit @ {fwdPct}%: <b className="text-foreground">{videoPlan.maxSpeedMs!.toFixed(1)} m/s</b>
+              <span className="text-muted-foreground"> (sharpness limit 2.2–3.3 m/s)</span>
+            </span>
+          </>
+        )}
       </div>
 
       <label className="flex items-center gap-1.5 text-[10px] cursor-pointer">
@@ -384,11 +466,14 @@ export function GuidedPanel({
         {compatible.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}
+        {videoPlan?.notes.map((n) => (
+          <li key={n} className="text-sky-300">{n}</li>
+        ))}
       </ul>
 
       {kind === "grid" && (
         <Button size="sm" variant="outline" onClick={applyGrid} className="w-full h-7 text-xs">
-          Use these values (altitude, spacing{compatible.id === "mesh" ? ", crosshatch" : ""})
+          Use these values (altitude, spacing{compatible.crosshatch ? ", crosshatch" : ""})
         </Button>
       )}
       {kind === "orbit" && compatible.id === "3dgs" && (
