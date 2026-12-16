@@ -19,7 +19,8 @@ import {
 import { textToPdf } from "./pdf";
 import { generateCorridor } from "./templates";
 import { checkBuildingClearance } from "./buildingClearance";
-import { buildKml, buildMissionGeoJson, buildMissionJson, buildWaypointsCsv } from "./exportFormats";
+import { buildKml, buildMissionGeoJson, buildMissionJson, buildWaypointsCsv, buildGenericKmz } from "./exportFormats";
+import { importMissionText } from "./importFormats";
 import type { MissionConfig, Waypoint } from "@droneroute/shared";
 
 const m3 = SENSORS[1]; // 4/3" 20 MP
@@ -211,4 +212,21 @@ const wpCsv = buildWaypointsCsv(wps);
 if (!wpCsv.startsWith("index,name,latitude,longitude,height_m") || wpCsv.trim().split("\n").length !== wps.length + 1)
   throw new Error("CSV wrong");
 
-console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, building clearance, compliance, Litchi CSV, exports, terrain bake, PDF)");
+// Import round-trips: JSON, GeoJSON, KML + generic KMZ zip header
+const rtJson = importMissionText(buildMissionJson({ name: "Test", config: { a: 1 }, waypoints: wps }), "x");
+if (!rtJson || rtJson.waypoints.length !== wps.length || rtJson.name !== "Test" || rtJson.config?.a !== 1)
+  throw new Error("JSON import round-trip failed");
+const rtGeo = importMissionText(
+  JSON.stringify(buildMissionGeoJson(wps, [{ name: "Gate", latitude: 22.3, longitude: 114.17, height: 10 }], [{ name: "Crane", description: "t", vertices: [[22.3, 114.17], [22.3, 114.171], [22.301, 114.171]] }])),
+  "x",
+);
+if (!rtGeo || rtGeo.waypoints.length !== wps.length || rtGeo.pois.length !== 1 || rtGeo.obstacles.length !== 1)
+  throw new Error(`GeoJSON import round-trip failed: ${JSON.stringify(rtGeo && { w: rtGeo.waypoints.length, p: rtGeo.pois.length, o: rtGeo.obstacles.length })}`);
+const rtKml = importMissionText(kml, "x");
+if (!rtKml || rtKml.waypoints.length !== wps.length + 2 || rtKml.obstacles.length !== 1)
+  throw new Error(`KML import round-trip failed: ${JSON.stringify(rtKml && { w: rtKml.waypoints.length, o: rtKml.obstacles.length })}`);
+const kmzBytes = buildGenericKmz(kml);
+if (!(kmzBytes[0] === 0x50 && kmzBytes[1] === 0x4b) || kmzBytes.length < kml.length)
+  throw new Error("generic KMZ zip header wrong");
+
+console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, building clearance, compliance, Litchi CSV, exports, imports, terrain bake, PDF)");

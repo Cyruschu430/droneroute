@@ -474,6 +474,19 @@ export function GuidedPanel({
         )}
       </div>
 
+      {kind === "corridor" && (
+        <div className="text-[10px] text-muted-foreground">
+          Single-pass footprint {plan.footprintWM.toFixed(1)} m · corridor width{" "}
+          {corridorParams?.widthM ?? 0} m →{" "}
+          {Math.max(
+            2,
+            Math.floor(
+              (corridorParams?.widthM ?? 0) / Math.max(2, plan.lineSpacingM),
+            ) + 1,
+          )}{" "}
+          passes. Set width to {plan.footprintWM.toFixed(1)} m for one pass.
+        </div>
+      )}
       <label className="flex items-center gap-1.5 text-[10px] cursor-pointer">
         <input
           type="checkbox"

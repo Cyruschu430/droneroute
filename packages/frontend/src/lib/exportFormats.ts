@@ -214,3 +214,41 @@ export function buildWaypointsCsv(waypoints: Wp[]): string {
   );
   return [header.join(","), ...rows].join("\n") + "\n";
 }
+
+
+// ── Generic KMZ (KML inside a stored ZIP, no compression) ─
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    let c = (crc ^ bytes[i]) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Minimal single-file store-only ZIP (what a generic KMZ is). */
+export function buildGenericKmz(kmlText: string): Uint8Array {
+  const nameBytes = new TextEncoder().encode("doc.kml");
+  const data = new TextEncoder().encode(kmlText);
+  const crc = crc32(data);
+  const out: number[] = [];
+  const u16 = (v: number) => out.push(v & 0xff, (v >>> 8) & 0xff);
+  const u32 = (v: number) => out.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
+  // Local file header
+  u32(0x04034b50); u16(20); u16(0); u16(0); u16(0); u16(0);
+  u32(crc); u32(data.length); u32(data.length); u16(nameBytes.length); u16(0);
+  out.push(...nameBytes, ...data);
+  const cdOffset = out.length;
+  // Central directory
+  u32(0x02014b50); u16(20); u16(20); u16(0); u16(0); u16(0); u16(0);
+  u32(crc); u32(data.length); u32(data.length); u16(nameBytes.length); u16(0); u16(0);
+  u16(0); u16(0); u32(0); u32(0);
+  out.push(...nameBytes);
+  const cdSize = out.length - cdOffset;
+  // End of central directory
+  u32(0x06054b50); u16(0); u16(0); u16(1); u16(1);
+  u32(cdSize); u32(cdOffset); u16(0);
+  return new Uint8Array(out);
+}

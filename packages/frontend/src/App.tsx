@@ -61,7 +61,9 @@ import {
   buildMissionGeoJson,
   buildMissionJson,
   buildWaypointsCsv,
+  buildGenericKmz,
 } from "@/lib/exportFormats";
+import { importMissionText } from "@/lib/importFormats";
 import { Open3DPreview } from "@/components/map/Open3DPreview";
 import {
   hkComplianceFindings,
@@ -429,21 +431,41 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append("file", file);
-
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
     try {
-      const result = await api.post<{
-        config: any;
-        waypoints: any[];
-        pois?: any[];
-      }>("/kmz/import", formData);
-      loadMission({
-        name: file.name.replace(/\.kmz$/i, ""),
-        config: result.config,
-        waypoints: result.waypoints,
-        pois: result.pois,
-      });
+      if (ext === "kmz") {
+        const formData = new FormData();
+        formData.append("file", file);
+        const result = await api.post<{
+          config: any;
+          waypoints: any[];
+          pois?: any[];
+        }>("/kmz/import", formData);
+        loadMission({
+          name: file.name.replace(/\.kmz$/i, ""),
+          config: result.config,
+          waypoints: result.waypoints,
+          pois: result.pois,
+        });
+      } else {
+        const text = await file.text();
+        const parsed = importMissionText(
+          text,
+          file.name.replace(/\.(kml|geojson|json)$/i, ""),
+        );
+        if (!parsed) {
+          toast.error("Unsupported or empty file — expected mission JSON, GeoJSON or KML");
+        } else {
+          loadMission({
+            name: parsed.name,
+            config: (parsed.config ? { ...config, ...parsed.config } : config) as typeof config,
+            waypoints: parsed.waypoints as typeof waypoints,
+            pois: parsed.pois as typeof pois,
+            obstacles: parsed.obstacles as typeof obstacles,
+          });
+          toast.success(`Imported ${parsed.waypoints.length} waypoints (${ext.toUpperCase()})`);
+        }
+      }
     } catch (err: any) {
       toast.error(`Import failed: ${err.message}`);
     }
@@ -684,6 +706,26 @@ export default function App() {
                 </button>
                 <button
                   className="w-full text-left px-3 py-1.5 hover:bg-accent"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    const kml = buildKml(missionName, waypoints, pois, obstacles);
+                    const bytes = buildGenericKmz(kml);
+                    const blob = new Blob([bytes as unknown as BlobPart], {
+                      type: "application/vnd.google-earth.kmz",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${exportBase()}.kmz`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast.success("Exported generic KMZ");
+                  }}
+                >
+                  KMZ (generic KML)
+                </button>
+                <button
+                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
                   onClick={() => handleExportText("kml")}
                 >
                   KML
@@ -714,7 +756,7 @@ export default function App() {
             size="sm"
             onClick={() => fileInputRef.current?.click()}
             className="flex-1 text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
-            title="Import a DJI KMZ file"
+            title="Import KMZ / KML / GeoJSON / mission JSON"
           >
             <Upload className="h-3 w-3" />
             Import KMZ
@@ -722,7 +764,7 @@ export default function App() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".kmz"
+            accept=".kmz,.kml,.geojson,.json"
             className="hidden"
             onChange={handleImport}
           />
