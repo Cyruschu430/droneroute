@@ -75,6 +75,16 @@ export function initDb(): void {
     // Column already exists — ignore
   }
 
+  // Password reset tokens (hashed) for self-hosted email/password accounts
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+
   // Ensure unique index on share_token
   database.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_missions_share_token ON missions(share_token) WHERE share_token IS NOT NULL`,

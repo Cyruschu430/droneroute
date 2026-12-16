@@ -1,4 +1,5 @@
 import { Router } from "express";
+import crypto from "crypto";
 import { v4 as uuidv4 } from "uuid";
 import { getDb } from "../models/db.js";
 import {
@@ -260,3 +261,103 @@ authRoutes.post(
     res.json({ message: "Password updated" });
   },
 );
+
+// ---------------------------------------------------------------------------
+// Password reset (self-hosted email/password accounts)
+// ---------------------------------------------------------------------------
+function sha256(v: string): string {
+  return crypto.createHash("sha256").update(v).digest("hex");
+}
+
+/** Send the reset link through Resend when configured, else log it. */
+async function sendResetEmail(to: string, link: string): Promise<void> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    console.log(`[password-reset] no RESEND_API_KEY configured — reset link for ${to}: ${link}`);
+    return;
+  }
+  const from = process.env.EMAIL_FROM || "MissionGrid <onboarding@resend.dev>";
+  try {
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: "Reset your MissionGrid password",
+        text: `Reset your MissionGrid password within 30 minutes:\n${link}\n\nIf you did not request this, ignore this email.`,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!resp.ok) console.error("Resend email failed:", resp.status, await resp.text());
+  } catch (err) {
+    console.error("Reset email error:", err);
+  }
+}
+
+authRoutes.post("/forgot-password", authLimiter, async (req, res) => {
+  if (!isSelfHosted()) {
+    res.status(410).json({ error: "Password reset is disabled. Use Google sign-in." });
+    return;
+  }
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  if (!email) {
+    res.status(400).json({ error: "Email is required" });
+    return;
+  }
+  const db = getDb();
+  const user = db
+    .prepare(
+      "SELECT id FROM users WHERE LOWER(email) = ? AND password_hash IS NOT NULL AND password_hash != ''",
+    )
+    .get(email) as { id: string } | undefined;
+  if (user) {
+    const token = crypto.randomBytes(32).toString("hex");
+    const now = Date.now();
+    db.prepare("DELETE FROM password_resets WHERE expires_at < ?").run(now);
+    db.prepare(
+      "INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+    ).run(sha256(token), user.id, now + 30 * 60 * 1000);
+    const base = (process.env.APP_URL || "https://droneroute.cyruschu.com").replace(/\/$/, "");
+    await sendResetEmail(email, `${base}/reset?token=${token}`);
+  }
+  // Always the same response — do not reveal whether the email exists
+  res.json({ ok: true });
+});
+
+authRoutes.post("/reset-password", authLimiter, (req, res) => {
+  if (!isSelfHosted()) {
+    res.status(410).json({ error: "Password reset is disabled. Use Google sign-in." });
+    return;
+  }
+  const token = String(req.body?.token ?? "");
+  const password = String(req.body?.password ?? "");
+  if (!token || !password) {
+    res.status(400).json({ error: "Token and new password are required" });
+    return;
+  }
+  if (password.length < 6) {
+    res.status(400).json({ error: "Password must be at least 6 characters" });
+    return;
+  }
+  const db = getDb();
+  const row = db
+    .prepare(
+      "SELECT user_id FROM password_resets WHERE token_hash = ? AND used = 0 AND expires_at > ?",
+    )
+    .get(sha256(token), Date.now()) as { user_id: string } | undefined;
+  if (!row) {
+    res.status(400).json({ error: "Reset link is invalid or expired" });
+    return;
+  }
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+    hashPassword(password),
+    row.user_id,
+  );
+  db.prepare("UPDATE password_resets SET used = 1 WHERE token_hash = ?").run(sha256(token));
+  db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(row.user_id);
+  res.json({ ok: true });
+});

@@ -24,6 +24,8 @@ import {
   CloudSun,
   FileText,
   Ruler,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +44,7 @@ import type { Warning } from "@/components/mission/WarningsPanel";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { AccountModal } from "@/components/auth/AccountModal";
 import { AboutDialog } from "@/components/AboutDialog";
+import { ResetPasswordPage } from "@/components/auth/ResetPasswordPage";
 import { WelcomeDialog } from "@/components/WelcomeDialog";
 import { useMissionStore } from "@/store/missionStore";
 import { useAuthStore } from "@/store/authStore";
@@ -50,6 +53,7 @@ import { usePreferencesStore } from "@/store/preferencesStore";
 import { formatDistance } from "@/lib/units";
 import { useAirspaceStore } from "@/store/airspaceStore";
 import { api } from "@/lib/api";
+import { DRONE_MODELS } from "@droneroute/shared";
 import { getObstacleWarnings, getAirspaceWarnings } from "@/lib/geo";
 import { EnvironmentPanel } from "@/components/mission/EnvironmentPanel";
 import { OverlapPanel } from "@/components/mission/OverlapPanel";
@@ -127,8 +131,32 @@ export default function App() {
     }
   }, [token]);
 
-  // Detect /shared/:token or /admin URL on mount
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem("mg_sidebar_collapsed");
+      if (stored === "1") return false;
+      if (stored === "0") return true;
+    } catch {
+      /* ignore */
+    }
+    return typeof window === "undefined" ? true : window.innerWidth >= 1024;
+  });
   useEffect(() => {
+    try {
+      localStorage.setItem("mg_sidebar_collapsed", sidebarOpen ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+  }, [sidebarOpen]);
+
+  // Detect /shared/:token, /admin or /reset?token= URL on mount
+  useEffect(() => {
+    if (window.location.pathname === "/reset") {
+      const t = new URLSearchParams(window.location.search).get("token");
+      if (t) setResetToken(t);
+      return;
+    }
     const match = window.location.pathname.match(/^\/shared\/([^/]+)$/);
     if (match) {
       setShareToken(match[1]);
@@ -274,6 +302,18 @@ export default function App() {
   const handleExport = async () => {
     if (waypoints.length < 2) {
       toast.warning("Need at least 2 waypoints to export");
+      return;
+    }
+    const drone = DRONE_MODELS.find(
+      (d) =>
+        d.droneEnumValue === config.droneEnumValue &&
+        d.droneSubEnumValue === config.droneSubEnumValue,
+    );
+    if (drone && !drone.wpmlSupported) {
+      toast.warning(
+        `${drone.label} does not support DJI WPML KMZ — use Litchi CSV, generic KMZ or KML instead`,
+      );
+      setShowExportMenu(false);
       return;
     }
 
@@ -601,9 +641,14 @@ export default function App() {
     );
   }
 
+  if (resetToken) {
+    return <ResetPasswordPage token={resetToken} />;
+  }
+
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-background">
       {/* Sidebar */}
+      {sidebarOpen && (
       <div className="w-[26rem] mg-sidebar flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
         {/* Header */}
         <div className="p-3 border-b border-border">
@@ -618,6 +663,15 @@ export default function App() {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSidebarOpen(false)}
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                title="Hide sidebar (more map room)"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -1076,6 +1130,8 @@ export default function App() {
           )}
         </div>
       </div>
+      )}
+
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="flex-1 relative min-h-0">
           <MapView />
@@ -1087,6 +1143,15 @@ export default function App() {
         </div>
       </div>
 
+      {!sidebarOpen && (
+        <button
+          onClick={() => setSidebarOpen(true)}
+          title="Show sidebar"
+          className="fixed bottom-4 left-4 z-40 h-8 w-8 flex items-center justify-center rounded-md border border-white/10 bg-[#0b0c0e]/95 text-foreground shadow-lg shadow-black/40 backdrop-blur hover:bg-white/10"
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+        </button>
+      )}
       {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
       {showAccountMenu && (
         <AccountModal onClose={() => setShowAccountMenu(false)} />

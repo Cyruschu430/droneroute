@@ -35,7 +35,16 @@ Live: **https://droneroute.cyruschu.com/**
   lookup with fly-to and pin.
 - **3D toggle** — switches the map to the LandsD 3D Visualisation Map
   (Open3Dhk non-textured 3D models) with the mission route drawn on top.
-- **Measure widgets** — distance, area and terrain elevation (HK DTM) on the map.
+  Quality presets (Fast / Balanced / Detail), building + RFZ layer toggles,
+  add waypoints / POIs by clicking, and measure distance / area / elevation
+  directly in 3D. Search flies the 3D camera too.
+- **Measure widgets** — distance, area and terrain elevation (HK DTM) in both
+  2D and 3D.
+- **Map search** — HK Address Lookup (ALS) for addresses plus place-name
+  search (peaks, parks, attractions). Collapsible sidebar (auto-collapses on
+  narrow screens).
+- **Building clearance** — CSDI LandsD building footprints up to district scale
+  (0.15° / 6,000 features per query) with a warning when coverage is partial.
 - **Global flight speed** — one speed for all waypoints; an Advanced toggle
   enables per-waypoint overrides. DJI Avata 360 (dual-lens 360°) defaults the
   gimbal pitch to ±90°.

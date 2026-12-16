@@ -6,7 +6,7 @@ import { sampleTerrain } from "@/lib/terrain";
 type Mode = "distance" | "area" | "elevation" | null;
 type Pt = [number, number]; // [lng, lat]
 
-function haversineM(a: Pt, b: Pt): number {
+export function haversineM(a: Pt, b: Pt): number {
   const R = 6371000;
   const dLat = ((b[1] - a[1]) * Math.PI) / 180;
   const dLng = ((b[0] - a[0]) * Math.PI) / 180;
@@ -18,14 +18,14 @@ function haversineM(a: Pt, b: Pt): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function pathLengthM(pts: Pt[]): number {
+export function pathLengthM(pts: Pt[]): number {
   let d = 0;
   for (let i = 1; i < pts.length; i++) d += haversineM(pts[i - 1], pts[i]);
   return d;
 }
 
 /** Equirectangular projection around the centroid + shoelace area (m²). */
-function polygonAreaM2(pts: Pt[]): number {
+export function polygonAreaM2(pts: Pt[]): number {
   if (pts.length < 3) return 0;
   const lat0 = pts.reduce((s, p) => s + p[1], 0) / pts.length;
   const mPerLat = 110540;
@@ -40,7 +40,7 @@ function polygonAreaM2(pts: Pt[]): number {
   return Math.abs(sum) / 2;
 }
 
-function fmtDist(m: number): string {
+export function fmtDist(m: number): string {
   return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`;
 }
 

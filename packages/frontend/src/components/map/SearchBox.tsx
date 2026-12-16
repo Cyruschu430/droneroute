@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useMap } from "react-map-gl/maplibre";
 
-interface Hit {
+export interface Hit {
   label: string;
   sub: string;
   lng: number;
   lat: number;
+  /** Where the hit came from: HK address lookup or a place name. */
+  tag?: string;
 }
 
 /** HK Address Lookup Service (ALS) — keyless, CORS *, addresses in EN / 中文. */
-async function lookup(query: string): Promise<Hit[]> {
+async function lookupAddresses(query: string): Promise<Hit[]> {
   const res = await fetch(
     `https://www.als.gov.hk/lookup?q=${encodeURIComponent(query)}&n=8`,
     { headers: { Accept: "application/json" } },
@@ -58,14 +60,58 @@ async function lookup(query: string): Promise<Hit[]> {
     ]
       .filter(Boolean)
       .join(" · ");
-    hits.push({ label, sub, lng, lat });
+    hits.push({ label, sub, lng, lat, tag: "Address" });
   }
   return hits;
 }
 
+/** Place-name lookup (peaks, parks, attractions…) via backend Photon proxy. */
+async function lookupPlaces(query: string): Promise<Hit[]> {
+  try {
+    const res = await fetch(`/api/geocode/places?q=${encodeURIComponent(query)}`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      places?: { label: string; sub: string; lng: number; lat: number; kind?: string }[];
+    };
+    return (data.places ?? []).map((pl) => ({
+      label: pl.label,
+      sub: pl.sub,
+      lng: pl.lng,
+      lat: pl.lat,
+      tag: pl.kind || "Place",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function lookup(query: string): Promise<Hit[]> {
+  const [addresses, places] = await Promise.all([
+    lookupAddresses(query),
+    lookupPlaces(query),
+  ]);
+  const seen = new Set<string>();
+  const merged: Hit[] = [];
+  for (const h of [...addresses, ...places]) {
+    const k = `${h.label.toLowerCase()}|${h.lng.toFixed(3)}|${h.lat.toFixed(3)}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    merged.push(h);
+    if (merged.length >= 8) break;
+  }
+  return merged;
+}
+
+/**
+ * Search box UI without any map dependency — usable in 2D (inside the
+ * MapLibre Map) and in the 3D Cesium scene overlay.
+ */
 /** Map search box: HK address / place lookup with fly-to. */
-export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
-  const { current: map } = useMap();
+export function SearchBoxCore({
+  onPick,
+}: {
+  onPick?: (hit: Hit | null) => void;
+}) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [busy, setBusy] = useState(false);
@@ -108,8 +154,6 @@ export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
     setOpen(false);
     setQ(hit.label);
     onPick?.(hit);
-    const m = map?.getMap();
-    if (m) m.flyTo({ center: [hit.lng, hit.lat], zoom: 17, duration: 900 });
   };
 
   return (
@@ -150,10 +194,10 @@ export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
         )}
       </div>
       {open && (
-        <div className="mt-1 bg-[#0d0e11]/95 border border-white/10 rounded-md shadow-xl backdrop-blur overflow-hidden">
+        <div className="mt-1 bg-[#0d0e11]/95 border border-white/10 rounded-md shadow-xl backdrop-blur overflow-y-auto max-h-64">
           {hits.length === 0 ? (
             <div className="px-3 py-2 text-[11px] text-muted-foreground">
-              {searched ? "No match — try a street number, building or estate name." : "Searching…"}
+              {searched ? "No match — try a street number, building, estate or place name (e.g. 太平山)." : "Searching…"}
             </div>
           ) : (
             hits.map((h, i) => (
@@ -162,7 +206,14 @@ export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
                 onClick={() => pick(h)}
                 className="w-full text-left px-3 py-1.5 hover:bg-white/5 border-b border-white/5 last:border-0"
               >
-                <div className="text-xs text-foreground">{h.label}</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-foreground">{h.label}</span>
+                  {h.tag && (
+                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground/70">
+                      {h.tag}
+                    </span>
+                  )}
+                </div>
                 {h.sub && <div className="text-[10px] text-muted-foreground">{h.sub}</div>}
               </button>
             ))
@@ -170,5 +221,20 @@ export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** 2D map search box: HK address / place lookup with MapLibre fly-to. */
+export function SearchBox({ onPick }: { onPick?: (hit: Hit | null) => void }) {
+  const { current: map } = useMap();
+  return (
+    <SearchBoxCore
+      onPick={(hit) => {
+        onPick?.(hit);
+        if (hit) {
+          map?.getMap()?.flyTo({ center: [hit.lng, hit.lat], zoom: 17, duration: 900 });
+        }
+      }}
+    />
   );
 }

@@ -33,8 +33,8 @@ export function useBuildingClearance(
     const lats = waypoints.map((w) => w.latitude);
     const lngs = waypoints.map((w) => w.longitude);
     return (
-      Math.max(...lngs) - Math.min(...lngs) > 0.04 ||
-      Math.max(...lats) - Math.min(...lats) > 0.04
+      Math.max(...lngs) - Math.min(...lngs) > 0.14 ||
+      Math.max(...lats) - Math.min(...lats) > 0.14
     );
   }, [waypoints]);
 
@@ -54,15 +54,24 @@ export function useBuildingClearance(
       .join(",");
   }, [waypoints, tooWide]);
 
-  const [buildings, setBuildings] = useState<{ key: string; features: BuildingFeature[] } | null>(null);
+  const [buildings, setBuildings] = useState<{
+    key: string;
+    features: BuildingFeature[];
+    truncated?: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!bboxKey) return;
     if (buildings?.key === bboxKey) return;
     let cancelled = false;
     api
-      .get<{ features: BuildingFeature[] }>(`/clearance/buildings?bbox=${bboxKey}`)
+      .get<{ features: BuildingFeature[]; truncated?: boolean }>(`/clearance/buildings?bbox=${bboxKey}`)
       .then((r) => {
-        if (!cancelled) setBuildings({ key: bboxKey, features: r.features ?? [] });
+        if (!cancelled)
+          setBuildings({
+            key: bboxKey,
+            features: r.features ?? [],
+            truncated: !!r.truncated,
+          });
       })
       .catch(() => {
         if (!cancelled) setBuildings({ key: bboxKey, features: [] });
@@ -124,9 +133,15 @@ export function useBuildingClearance(
       out.unshift({
         id: "building-coverage",
         message:
-          "Building clearance not checked — mission spans over ~4 km (LandsD footprints are queried in ≤ 0.05° boxes; split the survey or check individual sites)",
+          "Building clearance not checked — mission spans over ~15 km (LandsD footprints are queried in ≤ 0.15° boxes; split the survey or check individual sites)",
+      });
+    } else if (buildings?.truncated) {
+      out.unshift({
+        id: "building-truncated",
+        message:
+          "Building clearance is partial — this area has more than 6,000 building footprints; check individual sites near tall buildings",
       });
     }
     return out;
-  }, [hits, tooWide]);
+  }, [hits, tooWide, buildings]);
 }

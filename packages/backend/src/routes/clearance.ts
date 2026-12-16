@@ -16,7 +16,7 @@ const UPSTREAM =
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX = 40;
 const PAGE = 1000;
-const MAX_PAGES = 3;
+const MAX_PAGES = 6;
 
 interface CacheEntry {
   expires: number;
@@ -37,10 +37,10 @@ clearanceRoutes.get("/buildings", airspaceLimiter, async (req, res) => {
     return;
   }
   const [w, s, e, n] = parts;
-  // ponytail: hard cap a 0.05° (~5 km) box — the endpoint is for mission areas,
-  // not whole-territory pulls; raise if district-scale queries are ever needed.
-  if (e - w > 0.05 || n - s > 0.05) {
-    res.status(400).json({ error: "bbox too large (max 0.05°)" });
+  // ponytail: cap a 0.15° (~15 km) box and 6000 features per query — enough for
+  // district-scale survey areas; whole-HK pulls need vector tiles.
+  if (e - w > 0.15 || n - s > 0.15) {
+    res.status(400).json({ error: "bbox too large (max 0.15°)" });
     return;
   }
   const key = parts.map((v) => v.toFixed(4)).join(",");
@@ -53,6 +53,7 @@ clearanceRoutes.get("/buildings", airspaceLimiter, async (req, res) => {
   try {
     const features: unknown[] = [];
     let offset = 0;
+    let truncated = false;
     for (let page = 0; page < MAX_PAGES; page++) {
       const params = new URLSearchParams({
         where: "1=1",
@@ -101,8 +102,9 @@ clearanceRoutes.get("/buildings", airspaceLimiter, async (req, res) => {
       }
       if (!data.exceededTransferLimit || list.length < PAGE) break;
       offset += PAGE;
+      if (page === MAX_PAGES - 1) truncated = true;
     }
-    const body = { count: features.length, features };
+    const body = { count: features.length, features, truncated };
     if (cache.size >= CACHE_MAX) {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) cache.delete(oldest);

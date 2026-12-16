@@ -15,6 +15,7 @@ import { terrainRoutes } from "./routes/terrain.js";
 import { weatherRoutes } from "./routes/weather.js";
 import { assistantRoutes } from "./routes/assistant.js";
 import { clearanceRoutes } from "./routes/clearance.js";
+import { geocodeRoutes } from "./routes/geocode.js";
 import { globalLimiter } from "./middleware/rateLimit.js";
 import { resolveDefaultMapView } from "./lib/config.js";
 
@@ -72,6 +73,7 @@ app.use("/api", terrainRoutes);
 app.use("/api", weatherRoutes);
 app.use("/api/assistant", assistantRoutes);
 app.use("/api/clearance", clearanceRoutes);
+app.use("/api/geocode", geocodeRoutes);
 app.use("/api", sharedRoutes);
 
 // Health check
@@ -97,7 +99,6 @@ app.get("/api/config", (_req, res) => {
 
 // Open3Dhk 3D tiles proxy. Upstream requires ?key= on every request; the
 // proxy keeps the key server-side and avoids CORS.
-//  - /api/open3d/*    textured mesh models (meshmodel/WGS84)
 //  - /api/open3d-nt/* non-textured models (3dtiles/t_bi_f1 buildings, t_t_f1 terrain)
 function open3dProxy(base: string) {
   return async (req: import("express").Request, res: import("express").Response) => {
@@ -131,8 +132,12 @@ function open3dProxy(base: string) {
     }
   };
 }
-app.get("/api/open3d/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/meshmodel/WGS84"));
 app.get("/api/open3d-nt/{*splat}", open3dProxy("https://data.map.gov.hk/api/3d-data/3dtiles"));
+
+// Unknown API routes → JSON 404 (never the SPA HTML)
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
 
 // SPA fallback (Express 5 syntax)
 app.get("/{*splat}", (_req, res) => {

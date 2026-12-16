@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuthStore } from "@/store/authStore";
+import { api } from "@/lib/api";
 import { useConfigStore } from "@/store/configStore";
 import { X } from "lucide-react";
 
@@ -14,15 +15,24 @@ interface AuthModalProps {
 export function AuthModal({ onClose }: AuthModalProps) {
   const { login, register, googleLogin, isLoading } = useAuthStore();
   const { selfHosted } = useConfigStore();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     try {
+      if (mode === "forgot") {
+        await api.post("/auth/forgot-password", { email });
+        setNotice(
+          "If that email has an account, a reset link is on its way (valid 30 minutes).",
+        );
+        return;
+      }
       if (mode === "login") {
         await login(email, password);
       } else {
@@ -59,7 +69,9 @@ export function AuthModal({ onClose }: AuthModalProps) {
             {selfHosted
               ? mode === "login"
                 ? "Sign in"
-                : "Create account"
+                : mode === "register"
+                  ? "Create account"
+                  : "Reset password"
               : "Sign in with Google"}
           </h2>
           <button
@@ -90,22 +102,25 @@ export function AuthModal({ onClose }: AuthModalProps) {
                     autoFocus
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="password" className="text-xs">
-                    Password
-                  </Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === "register" ? "Min 6 characters" : ""}
-                    className="h-9 text-sm"
-                    required
-                    minLength={mode === "register" ? 6 : undefined}
-                  />
-                </div>
+                {mode !== "forgot" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="password" className="text-xs">
+                      Password
+                    </Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === "register" ? "Min 6 characters" : ""}
+                      className="h-9 text-sm"
+                      required
+                      minLength={mode === "register" ? 6 : undefined}
+                    />
+                  </div>
+                )}
 
+                {notice && <p className="text-xs text-primary">{notice}</p>}
                 {error && <p className="text-xs text-destructive">{error}</p>}
 
                 <Button
@@ -113,28 +128,46 @@ export function AuthModal({ onClose }: AuthModalProps) {
                   className="w-full h-9 text-sm"
                   disabled={isLoading}
                 >
-                  {isLoading
+                  {isLoading || (mode === "forgot" && notice)
                     ? "..."
                     : mode === "login"
                       ? "Sign in"
-                      : "Create account"}
+                      : mode === "register"
+                        ? "Create account"
+                        : "Send reset link"}
                 </Button>
               </form>
 
-              {/* Toggle mode */}
-              <div className="text-center">
+              {/* Toggle mode + forgot password */}
+              <div className="flex flex-col items-center gap-1.5">
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-primary transition-colors"
                   onClick={() => {
                     setMode(mode === "login" ? "register" : "login");
                     setError(null);
+                    setNotice(null);
                   }}
                 >
                   {mode === "login"
                     ? "Don't have an account? Sign up"
-                    : "Already have an account? Sign in"}
+                    : mode === "register"
+                      ? "Already have an account? Sign in"
+                      : "Back to sign in"}
                 </button>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    className="text-[11px] text-muted-foreground/80 hover:text-primary transition-colors"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError(null);
+                      setNotice(null);
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
               </div>
             </>
           ) : (

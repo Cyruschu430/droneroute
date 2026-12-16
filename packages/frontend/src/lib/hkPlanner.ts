@@ -85,7 +85,7 @@ export const SENSORS: SensorSpec[] = [
   // f ≈ (sensor side / 2) / (FOV/2 in rad); px is per-lens 8K square.
   {
     id: "avata360-dual",
-    label: "Dual 1/1.1\" 64 MP square · 200°/lens (Avata 360)",
+    label: "Dual 1/1.1\" 64 MP square · 200°/lens (Avata 360, est.)",
     sensorWmm: 9.3,
     sensorHmm: 9.3,
     focalMm: 2.66,
@@ -96,7 +96,7 @@ export const SENSORS: SensorSpec[] = [
   },
   {
     id: "antigravity1-dual",
-    label: "Dual 1/1.28\" · 200°/lens (Antigravity A1)",
+    label: "Dual 1/1.28\" · 200°/lens (Antigravity A1, est.)",
     sensorWmm: 8.4,
     sensorHmm: 8.4,
     focalMm: 2.4,

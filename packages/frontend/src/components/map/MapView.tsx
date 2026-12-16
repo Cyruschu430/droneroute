@@ -11,7 +11,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { BASEMAP_STYLES, type BasemapId } from "@/lib/basemaps";
 import { LayersPanel } from "./LayersPanel";
 import { MeasureWidget } from "./MeasureWidget";
-import { SearchBox } from "./SearchBox";
+import { SearchBox, SearchBoxCore } from "./SearchBox";
 import { Open3DScene } from "./Open3DScene";
 import { useConfigStore } from "@/store/configStore";
 import { useMissionStore } from "@/store/missionStore";
@@ -343,6 +343,11 @@ export function MapView() {
   // MapLibre view. Default 2D.
   const [is3D, setIs3D] = useState(false);
   const [searchPin, setSearchPin] = useState<{ lng: number; lat: number } | null>(null);
+  const [flyTarget, setFlyTarget] = useState<{
+    lng: number;
+    lat: number;
+    seq: number;
+  } | null>(null);
   const open3dConfigured = useConfigStore((s) => s.open3dTilesetUrl);
 
   const cursorClass =
@@ -467,7 +472,23 @@ export function MapView() {
         )}
       </Map>
 
-      {is3D && <Open3DScene />}
+      {is3D && <Open3DScene flyTarget={flyTarget} searchPin={searchPin} />}
+
+      {/* 3D search overlay: place/address lookup flies the Cesium camera */}
+      {is3D && (
+        <div className="absolute top-4 left-[6.75rem] z-30 flex items-start gap-2">
+          <SearchBoxCore
+            onPick={(hit) => {
+              if (hit) {
+                setSearchPin({ lng: hit.lng, lat: hit.lat });
+                setFlyTarget({ lng: hit.lng, lat: hit.lat, seq: Date.now() });
+              } else {
+                setSearchPin(null);
+              }
+            }}
+          />
+        </div>
+      )}
 
       {/* 2D / 3D reference toggle — top-left corner */}
       <div className="absolute top-4 left-4 z-30 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0b0c0e]/95">
