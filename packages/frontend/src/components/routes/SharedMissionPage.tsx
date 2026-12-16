@@ -519,7 +519,7 @@ export function SharedMissionPage({
                         {droneLabel && (
                           <div className="bg-background rounded-lg p-3 border border-border">
                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                              <Plane className="h-3 w-3 text-purple-400" />
+                              <Plane className="h-3 w-3 text-primary" />
                               Drone
                             </div>
                             <div className="text-sm font-medium text-foreground">
@@ -529,7 +529,7 @@ export function SharedMissionPage({
                         )}
                         <div className="bg-background rounded-lg p-3 border border-border">
                           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                            <MapPin className="h-3 w-3 text-blue-400" />
+                            <MapPin className="h-3 w-3 text-primary" />
                             Waypoints
                           </div>
                           <div className="text-sm font-medium text-foreground">

@@ -476,7 +476,7 @@ export function RoutesPage({ onRequestAuth }: RoutesPageProps) {
                         <div className="flex items-center gap-2 mb-2">
                           {droneLabel && (
                             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                              <Plane className="h-3 w-3 text-purple-400" />
+                              <Plane className="h-3 w-3 text-primary" />
                               {droneLabel}
                             </div>
                           )}
@@ -491,7 +491,7 @@ export function RoutesPage({ onRequestAuth }: RoutesPageProps) {
                         {/* Stats row */}
                         <div className="flex items-center gap-3 text-[11px] text-muted-foreground mb-2">
                           <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3 text-blue-400" />
+                            <MapPin className="h-3 w-3 text-primary" />
                             {waypoints.length} WP
                           </span>
                           {pois.length > 0 && (

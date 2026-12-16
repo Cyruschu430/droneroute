@@ -23,7 +23,6 @@ import {
   Shield,
   CloudSun,
   FileText,
-  Box,
   Ruler,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -64,7 +63,6 @@ import {
   buildGenericKmz,
 } from "@/lib/exportFormats";
 import { importMissionText } from "@/lib/importFormats";
-import { Open3DPreview } from "@/components/map/Open3DPreview";
 import {
   hkComplianceFindings,
   buildLitchiCsv,
@@ -107,7 +105,6 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
-  const [showOpen3D, setShowOpen3D] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -610,10 +607,15 @@ export default function App() {
       <div className="w-88 flex flex-col border-r border-border bg-card shrink-0 tabular-nums">
         {/* Header */}
         <div className="p-3 border-b border-border">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <img src="/icon.png" alt="MissionGrid" className="h-5 w-5 rounded" />
-              <span className="font-bold text-sm">MissionGrid</span>
+          <div className="flex items-center justify-between mb-2.5">
+            <div className="flex items-center gap-2.5">
+              <img src="/icon.png" alt="MissionGrid" className="h-6 w-6 rounded-md" />
+              <div className="leading-tight">
+                <div className="font-semibold text-[13px] tracking-tight">MissionGrid</div>
+                <div className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">
+                  Hong Kong mission planner
+                </div>
+              </div>
             </div>
             <div className="flex items-center gap-1">
               <Button
@@ -624,15 +626,6 @@ export default function App() {
                 title="Help, how to use & HK features"
               >
                 <CircleHelp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowOpen3D(true)}
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                title="Open3Dhk 3D reference preview"
-              >
-                <Box className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
@@ -651,7 +644,7 @@ export default function App() {
                     window.history.pushState({}, "", "/admin");
                     setCurrentPage("admin");
                   }}
-                  className="h-7 w-7 text-purple-400 hover:text-purple-300"
+                  className="h-7 w-7 text-primary hover:text-primary"
                   title="User management"
                 >
                   <Shield className="h-4 w-4" />
@@ -662,155 +655,137 @@ export default function App() {
           <Input
             value={missionName}
             onChange={(e) => setMissionName(e.target.value)}
-            className="h-8 text-xs font-medium border-blue-500/30 bg-blue-500/5 focus-visible:ring-blue-500/40"
+            className="h-8 text-xs font-medium bg-secondary/50 border-border focus-visible:ring-primary/30"
             placeholder="Mission name"
             title="Name your mission for easy identification"
           />
         </div>
 
         {/* Toolbar */}
-        <div className="flex gap-1 p-2 border-b border-border">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSave}
-            disabled={saving}
-            className="flex-1 text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
-            title="Save mission to your account"
-          >
-            <Save className="h-3 w-3" />
-            {saving ? "..." : "Save"}
-          </Button>
-          <div className="relative flex-1">
+        <div className="p-2 space-y-1.5 border-b border-border">
+          <div className="flex gap-1.5">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleSave}
+              disabled={saving}
+              className="flex-1 text-xs h-8 gap-1.5"
+              title="Save mission to your account"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? "Saving…" : "Save"}
+            </Button>
+            <div className="relative flex-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowExportMenu((v) => !v)}
+                disabled={exporting || waypoints.length < 1}
+                className="w-full text-xs h-8 gap-1.5 bg-secondary/40 border-border hover:bg-secondary/70"
+                title="Export the mission (KMZ, KML, GeoJSON, JSON, CSV)"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exporting ? "…" : "Export"}
+                <ChevronDown className="h-3 w-3 opacity-60" />
+              </Button>
+              {showExportMenu && (
+                <div className="absolute top-full left-0 mt-1 w-44 bg-popover/95 backdrop-blur border border-border rounded-md shadow-xl overflow-hidden z-50 text-xs py-1">
+                  {[
+                    ["KMZ (DJI WPML)", () => void handleExport()],
+                    [
+                      "KMZ (generic KML)",
+                      () => {
+                        const kml = buildKml(missionName, waypoints, pois, obstacles);
+                        const bytes = buildGenericKmz(kml);
+                        const blob = new Blob([bytes as unknown as BlobPart], {
+                          type: "application/vnd.google-earth.kmz",
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${exportBase()}.kmz`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        toast.success("Exported generic KMZ");
+                      },
+                    ],
+                    ["KML", () => handleExportText("kml")],
+                    ["GeoJSON", () => handleExportText("geojson")],
+                    ["JSON (mission)", () => handleExportText("json")],
+                    ["CSV (waypoints)", () => handleExportText("csv")],
+                  ].map(([label, fn]) => (
+                    <button
+                      key={label as string}
+                      className="w-full text-left px-3 py-1.5 hover:bg-accent transition-colors"
+                      onClick={() => {
+                        setShowExportMenu(false);
+                        (fn as () => void)();
+                      }}
+                    >
+                      {label as string}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setShowExportMenu((v) => !v)}
-              disabled={exporting || waypoints.length < 1}
-              className="w-full text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
-              title="Export the mission (KMZ, KML, GeoJSON, JSON, CSV)"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs h-8 w-8 px-0 bg-secondary/40 border-border hover:bg-secondary/70"
+              title="Import KMZ / KML / GeoJSON / mission JSON"
             >
-              <Download className="h-3 w-3" />
-              {exporting ? "..." : "Export ▾"}
+              <Upload className="h-3.5 w-3.5" />
             </Button>
-            {showExportMenu && (
-              <div className="absolute top-full left-0 mt-1 w-40 bg-card/95 backdrop-blur-sm border border-border rounded-md shadow-lg overflow-hidden z-50 text-xs">
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    void handleExport();
-                  }}
-                >
-                  KMZ (DJI WPML)
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    const kml = buildKml(missionName, waypoints, pois, obstacles);
-                    const bytes = buildGenericKmz(kml);
-                    const blob = new Blob([bytes as unknown as BlobPart], {
-                      type: "application/vnd.google-earth.kmz",
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `${exportBase()}.kmz`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                    toast.success("Exported generic KMZ");
-                  }}
-                >
-                  KMZ (generic KML)
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => handleExportText("kml")}
-                >
-                  KML
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => handleExportText("geojson")}
-                >
-                  GeoJSON
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => handleExportText("json")}
-                >
-                  JSON (mission)
-                </button>
-                <button
-                  className="w-full text-left px-3 py-1.5 hover:bg-accent"
-                  onClick={() => handleExportText("csv")}
-                >
-                  CSV (waypoints)
-                </button>
-              </div>
-            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".kmz,.kml,.geojson,.json"
+              className="hidden"
+              onChange={handleImport}
+            />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex-1 text-xs h-7 border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/15 hover:text-blue-300"
-            title="Import KMZ / KML / GeoJSON / mission JSON"
-          >
-            <Upload className="h-3 w-3" />
-            Import KMZ
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".kmz,.kml,.geojson,.json"
-            className="hidden"
-            onChange={handleImport}
-          />
-        </div>
-
-        {/* HK export row: Litchi CSV (app / DJI Fly) + mission brief */}
-        <div className="flex gap-1 px-2 pb-2 border-b border-border">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleLitchi("distance")}
-            disabled={waypoints.length < 2}
-            className="flex-1 text-[10px] h-7 px-1"
-            title="Litchi CSV — distance-triggered photos (Litchi app)"
-          >
-            Litchi app
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleLitchi("time")}
-            disabled={waypoints.length < 2}
-            className="flex-1 text-[10px] h-7 px-1"
-            title="Litchi CSV — time-triggered photos (DJI Fly via Litchi Hub)"
-          >
-            Litchi Fly
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleBrief}
-            disabled={waypoints.length === 0}
-            className="flex-1 text-[10px] h-7 px-1 gap-1"
-            title="Download the mission brief (PDF)"
-          >
-            <FileText className="h-3 w-3" />
-            Brief
-          </Button>
+          <div className="flex gap-1 text-[10px]">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleLitchi("distance")}
+              disabled={waypoints.length < 2}
+              className="flex-1 h-6 px-1 text-[10px] text-muted-foreground hover:text-foreground"
+              title="Litchi CSV — distance-triggered photos (Litchi app)"
+            >
+              Litchi app CSV
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleLitchi("time")}
+              disabled={waypoints.length < 2}
+              className="flex-1 h-6 px-1 text-[10px] text-muted-foreground hover:text-foreground"
+              title="Litchi CSV — time-triggered photos (DJI Fly via Litchi Hub)"
+            >
+              Litchi Fly CSV
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleBrief}
+              disabled={waypoints.length === 0}
+              className="flex-1 h-6 px-1 text-[10px] text-muted-foreground hover:text-foreground gap-1"
+              title="Download the mission brief (PDF)"
+            >
+              <FileText className="h-3 w-3" />
+              Brief PDF
+            </Button>
+          </div>
         </div>
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto">
           {/* Waypoints section — BLUE accent */}
-          <div className="border-l-2 border-blue-500/70 bg-blue-500/[0.03]">
+          <div className="border-l-2 border-primary/60 bg-primary/[0.03]">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-blue-500/10 hover:bg-blue-500/15 text-blue-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-primary/10 hover:bg-primary/15 text-primary"
               onClick={() => toggleSection("waypoints")}
               title="Flight path coordinates — click on the map to add"
             >
@@ -830,9 +805,9 @@ export default function App() {
           </div>
 
           {/* POIs section — AMBER/ORANGE accent */}
-          <div className="border-l-2 border-amber-500/70 bg-amber-500/[0.03]">
+          <div className="border-b border-border">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-amber-500/10 hover:bg-amber-500/15 text-amber-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("pois")}
               title="Targets the drone can point its camera at"
             >
@@ -852,9 +827,9 @@ export default function App() {
           </div>
 
           {/* Obstacles section — RED accent */}
-          <div className="border-l-2 border-red-500/70 bg-red-500/[0.03]">
+          <div className="border-b border-border">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-red-500/10 hover:bg-red-500/15 text-red-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("obstacles")}
               title="No-fly zones to avoid during the mission"
             >
@@ -874,9 +849,9 @@ export default function App() {
           </div>
 
           {/* HK environment section — AMBER accent */}
-          <div className="border-l-2 border-amber-500/70 bg-amber-500/[0.03]">
+          <div className="border-b border-border">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-amber-500/10 hover:bg-amber-500/15 text-amber-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("environment")}
               title="Sun, daylight window, HK weather and wind forecast"
             >
@@ -896,9 +871,9 @@ export default function App() {
           </div>
 
           {/* Overlap calculation section — TEAL accent */}
-          <div className="border-l-2 border-teal-500/70 bg-teal-500/[0.03]">
+          <div className="border-b border-border">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-teal-500/10 hover:bg-teal-500/15 text-teal-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.13em] text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
               onClick={() => toggleSection("overlap")}
               title="Overlap calculation from the mission geometry"
             >
@@ -918,9 +893,9 @@ export default function App() {
           </div>
 
           {/* Mission Settings section — PURPLE accent */}
-          <div className="border-l-2 border-purple-500/70 bg-purple-500/[0.03]">
+          <div className="border-l-2 border-primary/50 bg-primary/[0.03]">
             <button
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-purple-500/10 hover:bg-purple-500/15 text-purple-400"
+              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold uppercase tracking-wider bg-primary/10 hover:bg-primary/15 text-primary"
               onClick={() => toggleSection("config")}
               title="Drone model, speed, altitude and flight behavior"
             >
@@ -1114,7 +1089,6 @@ export default function App() {
         <AccountModal onClose={() => setShowAccountMenu(false)} />
       )}
       {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
-      {showOpen3D && <Open3DPreview onClose={() => setShowOpen3D(false)} />}
       <WelcomeDialog />
     </div>
   );

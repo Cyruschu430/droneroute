@@ -1,38 +1,48 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #09090b;
-  --color-foreground: #fafafa;
-  --color-card: #09090b;
-  --color-card-foreground: #fafafa;
-  --color-popover: #09090b;
-  --color-popover-foreground: #fafafa;
-  --color-primary: #3b82f6;
-  --color-primary-foreground: #fafafa;
-  --color-secondary: #27272a;
-  --color-secondary-foreground: #fafafa;
-  --color-muted: #27272a;
-  --color-muted-foreground: #a1a1aa;
-  --color-accent: #27272a;
-  --color-accent-foreground: #fafafa;
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #fafafa;
-  --color-border: #27272a;
-  --color-input: #27272a;
-  --color-ring: #3b82f6;
-  --radius: 0.5rem;
+  /* MissionGrid design tokens — near-black ground, hairline borders,
+     single indigo accent (Linear-style restraint). */
+  --color-background: #08090a;
+  --color-foreground: #f7f8f8;
+  --color-card: #0b0c0e;
+  --color-card-foreground: #f7f8f8;
+  --color-popover: #0e0f12;
+  --color-popover-foreground: #f7f8f8;
+  --color-primary: #5e6ad2;
+  --color-primary-foreground: #f7f8f8;
+  --color-secondary: #16171b;
+  --color-secondary-foreground: #f7f8f8;
+  --color-muted: #141519;
+  --color-muted-foreground: #9a9da8;
+  --color-accent: #1a1b21;
+  --color-accent-foreground: #f7f8f8;
+  --color-destructive: #e5484d;
+  --color-destructive-foreground: #f7f8f8;
+  --color-border: #1e1f24;
+  --color-input: #22242a;
+  --color-ring: #5e6ad2;
+  --radius: 0.375rem;
 }
 
 body {
-  @apply bg-background text-foreground;
+  @apply bg-background text-foreground antialiased;
   font-family:
     "Switzer",
     system-ui,
     -apple-system,
     sans-serif;
+  font-feature-settings: "cv01", "ss01";
+  letter-spacing: -0.005em;
 }
 
-/* Fix mapbox z-index conflicts */
+/* Thin hairline scrollbars in panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2c33 transparent;
+}
+
+/* MapLibre container + control stacking */
 .maplibregl-map {
   z-index: 0;
 }
@@ -40,46 +50,45 @@ body {
 .maplibregl-ctrl-bottom-right {
   z-index: 2;
 }
-
-/* Dark theme for mapbox popups */
-.building-popup .maplibregl-popup-content {
-  background: #18181b;
-  border: 1px solid #27272a;
-  border-radius: 8px;
-  padding: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+.maplibregl-ctrl-attrib {
+  background: rgba(8, 9, 10, 0.72) !important;
+  color: #9a9da8 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 4px;
 }
-.building-popup .maplibregl-popup-tip {
-  border-top-color: #18181b;
+.maplibregl-ctrl-attrib a {
+  color: #c6c9d2 !important;
+}
+
+/* Dark popups (building / airspace tooltips) */
+.building-popup .maplibregl-popup-content,
+.airspace-tooltip .maplibregl-popup-content {
+  background: #0e0f12;
+  border: 1px solid #24262c;
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: #f7f8f8;
+}
+.building-popup .maplibregl-popup-tip,
+.airspace-tooltip .maplibregl-popup-tip {
+  border-top-color: #0e0f12;
 }
 .building-popup .maplibregl-popup-close-button {
-  color: #a1a1aa;
+  color: #9a9da8;
   font-size: 16px;
   padding: 2px 6px;
 }
 .building-popup .maplibregl-popup-close-button:hover {
-  color: #fafafa;
+  color: #f7f8f8;
   background: transparent;
-}
-
-/* Airspace zone tooltip */
-.airspace-tooltip .maplibregl-popup-content {
-  background: #18181b;
-  border: 1px solid #27272a;
-  border-radius: 8px;
-  padding: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  color: #fafafa;
-}
-.airspace-tooltip .maplibregl-popup-tip {
-  border-top-color: #18181b;
 }
 
 /* Sidebar section expand animation */
 @keyframes section-expand {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -87,77 +96,5 @@ body {
   }
 }
 .section-expand {
-  animation: section-expand 0.25s ease-out;
-}
-
-/* Geocoder search — match app dark theme */
-.maplibregl-ctrl-geocoder {
-  background-color: rgba(9, 9, 11, 0.9) !important;
-  border: 1px solid #27272a !important;
-  border-radius: 0.375rem !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
-  font-family: inherit !important;
-  font-size: 12px !important;
-  min-width: 36px !important;
-}
-.maplibregl-ctrl-geocoder--collapsed {
-  min-width: 28px !important;
-  width: 28px !important;
-  height: 28px !important;
-}
-.maplibregl-ctrl-geocoder:not(.maplibregl-ctrl-geocoder--collapsed) {
-  width: 260px !important;
-}
-.maplibregl-ctrl-geocoder--icon-search {
-  fill: #a1a1aa !important;
-  width: 16px !important;
-  height: 16px !important;
-  top: 6px !important;
-  left: 6px !important;
-}
-.maplibregl-ctrl-geocoder--collapsed .maplibregl-ctrl-geocoder--icon-search {
-  top: 6px !important;
-  left: 6px !important;
-}
-.maplibregl-ctrl-geocoder--icon-close {
-  fill: #a1a1aa !important;
-  width: 14px !important;
-  height: 14px !important;
-}
-.maplibregl-ctrl-geocoder--icon-close:hover {
-  fill: #fafafa !important;
-}
-.maplibregl-ctrl-geocoder--icon-loading {
-  fill: #a1a1aa !important;
-}
-.maplibregl-ctrl-geocoder--input {
-  color: #fafafa !important;
-  font-size: 12px !important;
-  height: 28px !important;
-  padding: 4px 28px 4px 28px !important;
-}
-.maplibregl-ctrl-geocoder--input::placeholder {
-  color: #71717a !important;
-}
-.maplibregl-ctrl-geocoder--input:focus {
-  outline: none !important;
-}
-.maplibregl-ctrl-geocoder .suggestions {
-  background-color: rgba(9, 9, 11, 0.95) !important;
-  border: 1px solid #27272a !important;
-  border-radius: 0.375rem !important;
-  margin-top: 4px !important;
-  font-size: 12px !important;
-}
-.maplibregl-ctrl-geocoder .suggestions > li > a {
-  color: #a1a1aa !important;
-  padding: 6px 10px !important;
-}
-.maplibregl-ctrl-geocoder .suggestions > .active > a,
-.maplibregl-ctrl-geocoder .suggestions > li > a:hover {
-  color: #fafafa !important;
-  background-color: #27272a !important;
-}
-.maplibregl-ctrl-geocoder--button {
-  background: none !important;
+  animation: section-expand 0.18s ease-out;
 }

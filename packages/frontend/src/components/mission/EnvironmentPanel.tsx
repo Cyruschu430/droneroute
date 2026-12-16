@@ -133,7 +133,7 @@ export function EnvironmentPanel() {
         <span className="text-[10px] text-muted-foreground">
           {center[0].toFixed(3)}, {center[1].toFixed(3)}
         </span>
-        <button onClick={load} className="text-[10px] text-blue-400 hover:underline">
+        <button onClick={load} className="text-[10px] text-primary hover:underline">
           {loading ? "loading…" : "refresh"}
         </button>
       </div>

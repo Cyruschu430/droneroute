@@ -94,8 +94,10 @@ function providerKey(providers: Set<string>): string {
 }
 
 export const useAirspaceStore = create<AirspaceState>((set, get) => ({
-  enabledProviders: new Set<string>(),
-  enabled: false,
+  // HK build: CAD eSUA RFZ layer is ON by default so the user sees the
+  // restricted flying zones without hunting for a toggle.
+  enabledProviders: new Set<string>(["cad"]),
+  enabled: true,
   zones: [],
   isLoading: false,
   cachedBounds: null,

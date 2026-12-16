@@ -173,7 +173,7 @@ export function AdminPage() {
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-purple-400" />
+              <Users className="h-5 w-5 text-primary" />
               <h1 className="text-lg font-semibold">User management</h1>
             </div>
             <span className="text-xs text-muted-foreground">
@@ -291,7 +291,7 @@ export function AdminPage() {
                             <td className="px-4 py-3 text-center">
                               <div className="flex items-center justify-center gap-1.5">
                                 {user.isAdmin && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-purple-400 bg-purple-400/10 px-2 py-0.5 rounded-full">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-purple-400/10 px-2 py-0.5 rounded-full">
                                     <Shield className="h-3 w-3" />
                                     Admin
                                   </span>
@@ -370,7 +370,7 @@ export function AdminPage() {
                                     <Button
                                       variant="ghost"
                                       size="sm"
-                                      className="h-7 text-xs text-purple-400 hover:text-purple-300"
+                                      className="h-7 text-xs text-primary hover:text-primary"
                                       disabled={actionLoading === user.id}
                                       onClick={() => {
                                         setActionLoading(user.id);

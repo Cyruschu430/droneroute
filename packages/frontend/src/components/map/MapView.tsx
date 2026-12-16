@@ -9,8 +9,11 @@ import Map, {
 import type { LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { BASEMAP_STYLES, type BasemapId } from "@/lib/basemaps";
-import { useMissionStore } from "@/store/missionStore";
+import { LayersPanel } from "./LayersPanel";
+import { SearchBox } from "./SearchBox";
+import { Open3DScene } from "./Open3DScene";
 import { useConfigStore } from "@/store/configStore";
+import { useMissionStore } from "@/store/missionStore";
 import { usePreferencesStore } from "@/store/preferencesStore";
 import { getObstacleWarnings } from "@/lib/geo";
 import { WaypointMarker } from "./WaypointMarker";
@@ -23,27 +26,6 @@ import { ObstacleDrawHandler } from "./ObstacleDrawHandler";
 import { ObstaclePolygon } from "./ObstaclePolygon";
 import { AirspaceOverlay } from "./AirspaceOverlay";
 import { CameraFrustum } from "./CameraFrustum";
-
-/** Toggles pitch/rotation when the 2D/3D switch changes (no Mapbox terrain). */
-function PitchToggle({ is3D }: { is3D: boolean }) {
-  const { current: map } = useMap();
-  useEffect(() => {
-    if (!map) return;
-    const m = map.getMap();
-    if (is3D) {
-      m.setMaxPitch(85);
-      m.dragRotate.enable();
-      m.easeTo({ pitch: 45, duration: 500 });
-    } else {
-      m.easeTo({ pitch: 0, duration: 500 });
-      setTimeout(() => {
-        m.setMaxPitch(0);
-        m.dragRotate.disable();
-      }, 600);
-    }
-  }, [map, is3D]);
-  return null;
-}
 
 /**
  * Automatically fits the map to show all waypoints when a mission is loaded.
@@ -356,7 +338,11 @@ export function MapView() {
   const [basemap, setBasemap] = useState<BasemapId>(
     vizPrefs?.mapStyle === "street" ? "street" : "satellite",
   );
-  const [is3D, setIs3D] = useState(vizPrefs?.viewMode === "3d");
+  // 3D = LandsD 3D Visualisation Map (Open3Dhk) + route, not a pitched
+  // MapLibre view. Default 2D.
+  const [is3D, setIs3D] = useState(false);
+  const [searchPin, setSearchPin] = useState<{ lng: number; lat: number } | null>(null);
+  const open3dConfigured = useConfigStore((s) => s.open3dhkTilesetUrl);
 
   const cursorClass =
     templateMode === "pencil"
@@ -414,7 +400,6 @@ export function MapView() {
         id="main-map"
       >
         <FitBoundsOnLoad />
-        <PitchToggle is3D={is3D} />
         <FlightPath is3D={is3D} />
         <PoiPointingLines is3D={is3D} />
         <TemplateDrawHandler />
@@ -440,38 +425,68 @@ export function MapView() {
           <PoiMarker key={poi.id} poi={poi} is3D={is3D} />
         ))}
 
+        {!is3D && (
+          <>
+            <div className="absolute top-4 left-4 z-20 flex items-start gap-2">
+              <SearchBox
+                onPick={(hit) => setSearchPin(hit ? { lng: hit.lng, lat: hit.lat } : null)}
+              />
+              <LayersPanel basemap={basemap} onBasemapChange={setBasemap} />
+            </div>
+            {searchPin && (
+              <Source
+                id="search-pin"
+                type="geojson"
+                data={{
+                  type: "Feature",
+                  properties: {},
+                  geometry: { type: "Point", coordinates: [searchPin.lng, searchPin.lat] },
+                }}
+              >
+                <Layer
+                  id="search-pin-halo"
+                  type="circle"
+                  paint={{
+                    "circle-radius": 12,
+                    "circle-color": "#5e6ad2",
+                    "circle-opacity": 0.2,
+                    "circle-stroke-color": "#5e6ad2",
+                    "circle-stroke-width": 1,
+                  }}
+                />
+                <Layer
+                  id="search-pin-dot"
+                  type="circle"
+                  paint={{ "circle-radius": 4, "circle-color": "#5e6ad2" }}
+                />
+              </Source>
+            )}
+          </>
+        )}
       </Map>
 
-      {/* Style switcher + 2D/3D toggle */}
-      <div className="absolute bottom-4 left-4 z-10 flex gap-1">
+      {is3D && <Open3DScene />}
+
+      {/* 2D / 3D reference toggle */}
+      <div className="absolute bottom-4 left-4 z-20 flex items-center rounded-md overflow-hidden border border-white/10 shadow-lg shadow-black/40 backdrop-blur bg-[#0d0e11]/95">
         <button
-          className={`px-2 py-1 text-xs rounded ${basemap === "street" ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground border border-border"}`}
-          onClick={() => setBasemap("street")}
-        >
-          Street
-        </button>
-        <button
-          className={`px-2 py-1 text-xs rounded ${basemap === "satellite" ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground border border-border"}`}
-          onClick={() => setBasemap("satellite")}
-        >
-          Satellite
-        </button>
-        <div className="w-px bg-border mx-1" />
-        <button
-          className={`px-2 py-1 text-xs rounded ${!is3D ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground border border-border"}`}
+          className={`px-3 h-8 text-xs ${!is3D ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}
           onClick={() => setIs3D(false)}
         >
           2D
         </button>
         <button
-          className={`px-2 py-1 text-xs rounded ${is3D ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground border border-border"}`}
+          className={`px-3 h-8 text-xs ${is3D ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}
           onClick={() => setIs3D(true)}
+          title="LandsD 3D Visualisation Map (Open3Dhk) reference"
+          disabled={!open3dConfigured}
+          style={!open3dConfigured ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
         >
           3D
         </button>
       </div>
 
-      <MapToolbar />
+      {!is3D && <MapToolbar />}
     </div>
   );
 }

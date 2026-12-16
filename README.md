@@ -27,10 +27,14 @@ Live: **https://droneroute.cyruschu.com/**
   Observatory open data, sunrise / sunset and the daylight window.
 - **Cap. 448G compliance** — category (A1 / A2) checks on altitude, speed and
   drone weight, shown as warnings.
-- **Open3Dhk 3D reference preview** — LandsD 3D building mesh in a Cesium
-  preview (server-side key proxy).
-- **Keyless basemaps** — LandsD satellite / topographic maps and Esri imagery
-  via MapLibre; no map token required.
+- **Keyless basemaps** — LandsD aerial imagery with place-name labels (default),
+  LandsD topographic map and Esri imagery via MapLibre; no map token required.
+- **Layer widget** — CAD eSUA RFZ zones on by default with legend, LandsD
+  building footprints (TopHeight, colour-coded) overlay.
+- **Map search** — Hong Kong Address Lookup Service (ALS) address / building
+  lookup with fly-to and pin.
+- **3D toggle** — switches the map to the LandsD 3D Visualisation Map
+  (Open3Dhk Cesium 3D Tiles) with the mission route drawn on top.
 - **Drone models** — 30 DJI models including consumer and older models
   (Mini 2 SE, Lito X1, Avata …) with a warning when WPML is not supported.
 - **Guided planner** — pick a deliverable (orthophoto, 3D mesh, 3DGS from

@@ -222,7 +222,7 @@ export function WaypointList() {
               </Button>
             </div>
             {isEditorOpen && (
-              <div className="ml-4 mr-1 mt-1 mb-2 border-l-2 border-blue-400/30 bg-blue-500/5 rounded-r-md">
+              <div className="ml-4 mr-1 mt-1 mb-2 border-l-2 border-blue-400/30 bg-primary/5 rounded-r-md">
                 <WaypointEditorInline waypointIndex={wp.index} />
               </div>
             )}

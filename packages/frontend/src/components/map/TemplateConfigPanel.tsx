@@ -115,7 +115,7 @@ export function TemplateConfigPanel({
       {/* Header */}
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-purple-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             {title}
           </span>
           <Badge variant="secondary" className="text-[10px] gap-1">

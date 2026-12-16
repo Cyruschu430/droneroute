@@ -1,61 +1,69 @@
 /**
  * Keyless basemaps for the Hong Kong build (no Mapbox token).
  *
- * - street: Lands Department 2D basemap with labels (WGS84 XYZ, Web-Mercator
- *   tiles — the "WGS84" in the path is the datum, not the tile grid)
- * - satellite: Esri World Imagery (attribution kept, as required)
+ * - satellite: Lands Department aerial imagery tiles + transparent place-name
+ *   labels (the "true ortho" look, official HK imagery, keyless, CORS *)
+ * - street: Lands Department topographic basemap + labels
+ * - esri: Esri World Imagery (global fallback, no labels)
  */
 
-export type BasemapId = "street" | "satellite";
+export type BasemapId = "satellite" | "street" | "esri";
 
-const LANDSD_TILES =
-  "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png";
-const ESRI_IMAGERY_TILES =
+const LSD = "https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz";
+const LANDSD_BASEMAP = `${LSD}/basemap/WGS84/{z}/{x}/{y}.png`;
+const LANDSD_IMAGERY = `${LSD}/imagery/WGS84/{z}/{x}/{y}.png`;
+const LANDSD_LABELS = `${LSD}/label/hk/en/WGS84/{z}/{x}/{y}.png`;
+const ESRI_IMAGERY =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+const LANDSD_ATTRIBUTION = "Map from Lands Department, HKSAR";
+const ESRI_ATTRIBUTION = "Imagery © Esri, Maxar, Earthstar Geographics";
 
 function rasterStyle(
   id: string,
   tiles: string[],
   attribution: string,
   background: string,
+  labels = true,
 ): Record<string, unknown> {
-  return {
-    version: 8,
-    sources: {
-      [id]: {
-        type: "raster",
-        tiles,
-        tileSize: 256,
-        maxzoom: 20,
-        attribution,
-      },
+  const sources: Record<string, unknown> = {
+    [id]: {
+      type: "raster",
+      tiles,
+      tileSize: 256,
+      maxzoom: 20,
+      attribution,
     },
-    layers: [
-      {
-        id: "background",
-        type: "background",
-        paint: { "background-color": background },
-      },
-      {
-        id: "basemap",
-        type: "raster",
-        source: id,
-      },
-    ],
   };
+  const layers: Record<string, unknown>[] = [
+    { id: "background", type: "background", paint: { "background-color": background } },
+    { id: "basemap", type: "raster", source: id },
+  ];
+  if (labels) {
+    sources["lsd-labels"] = {
+      type: "raster",
+      tiles: [LANDSD_LABELS],
+      tileSize: 256,
+      maxzoom: 20,
+    };
+    layers.push({
+      id: "lsd-labels",
+      type: "raster",
+      source: "lsd-labels",
+      paint: { "raster-opacity": 0.9 },
+    });
+  }
+  return { version: 8, sources, layers };
 }
 
 export const BASEMAP_STYLES: Record<BasemapId, Record<string, unknown>> = {
-  street: rasterStyle(
-    "landsd",
-    [LANDSD_TILES],
-    "Map data © Lands Department, HKSAR",
-    "#e6e4e0",
-  ),
-  satellite: rasterStyle(
-    "esri-imagery",
-    [ESRI_IMAGERY_TILES],
-    "Imagery © Esri, Maxar, Earthstar Geographics",
-    "#0b1220",
-  ),
+  street: rasterStyle("landsd-topo", [LANDSD_BASEMAP], LANDSD_ATTRIBUTION, "#e6e4e0"),
+  satellite: rasterStyle("landsd-imagery", [LANDSD_IMAGERY], LANDSD_ATTRIBUTION, "#0b1220"),
+  esri: rasterStyle("esri-imagery", [ESRI_IMAGERY], ESRI_ATTRIBUTION, "#0b1220", false),
+};
+
+export const BASEMAP_LABELS: Record<BasemapId, string> = {
+  satellite: "LandsD Imagery",
+  street: "LandsD Topo",
+  esri: "Esri Imagery",
 };

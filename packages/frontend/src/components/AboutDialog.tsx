@@ -34,13 +34,15 @@ const HOW_TO: { title: string; body: string }[] = [
 ];
 
 const LOCALIZED = [
-  "CAD eSUA restricted flying zones (Cap. 448G) — refreshed daily from the CAD drone map, plus HKAIP AIP SUP notices",
+  "CAD eSUA restricted flying zones (Cap. 448G, shown on the map) — refreshed daily from the CAD drone map, plus HKAIP AIP SUP notices",
   "LandsD 25 m DTM terrain follow and elevation profile",
   "LandsD building footprints (CSDI) with TopHeight — building clearance warnings",
   "Hong Kong Observatory wind forecast (9 days), sunrise / sunset and daylight window",
   "Cap. 448G category checks — A1 (≤250 g) / A2 limits on height, speed and distance",
-  "Open3Dhk 3D reference preview (LandsD 3D building mesh)",
-  "Keyless basemaps: LandsD satellite / topo and Esri imagery — no map token",
+  "3D toggle switches the map to the LandsD 3D Visualisation Map (Open3Dhk) with the route drawn on top",
+  "Keyless basemaps: LandsD imagery + labels, LandsD topographic, Esri imagery — no map token",
+  "Layers panel: CAD eSUA RFZ zones on by default, LandsD building footprints (TopHeight) overlay",
+  "Map search: HK Address Lookup Service (ALS) address / building lookup with fly-to",
   "30 drone models including consumer / older models (Mini 2 SE, Lito X1, Avata …) with a WPML unsupported warning",
   "3DGS planning: speed, frame extraction rate, forward / side overlap limits, 8K 60 fps shooting parameters",
   "AI assistant (human in the loop): describe the job in English or Cantonese, review the suggestion, then apply it yourself",

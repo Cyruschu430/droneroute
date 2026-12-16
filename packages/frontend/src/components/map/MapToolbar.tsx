@@ -17,8 +17,9 @@ import { useMissionStore } from "@/store/missionStore";
 import type { TemplateType } from "@/lib/templates";
 
 const activeClass =
-  "bg-primary text-primary-foreground ring-2 ring-primary/50 shadow-lg shadow-primary/20 hover:bg-primary/90";
-const inactiveClass = "bg-background/90 backdrop-blur-sm";
+  "bg-primary text-primary-foreground border-primary hover:bg-primary/90 shadow-lg shadow-primary/20";
+const inactiveClass =
+  "bg-[#0b0c0e]/95 text-foreground border-white/10 hover:bg-white/5 backdrop-blur shadow-lg shadow-black/40";
 
 const TEMPLATE_OPTIONS: {
   type: TemplateType;
@@ -111,13 +112,13 @@ export function MapToolbar() {
         size="sm"
         onClick={() => setIsAddingWaypoint(true)}
         title="Click on map to add waypoints (W)"
-        className={`justify-between ${isAddingWaypoint ? activeClass : inactiveClass}`}
+        className={`justify-between border h-8 ${isAddingWaypoint ? activeClass : inactiveClass}`}
       >
         <span className="flex items-center gap-1.5">
           <MousePointerClick className="h-4 w-4" />
           <span className="text-xs">Add WP</span>
         </span>
-        <kbd className="text-[10px] font-mono font-bold border border-white/20 bg-white/10 px-1.5 py-0.5 rounded text-foreground/80">
+        <kbd className="text-[10px] font-mono font-bold border border-white/10 bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
           W
         </kbd>
       </Button>
@@ -126,13 +127,13 @@ export function MapToolbar() {
         size="sm"
         onClick={() => setIsAddingPoi(true)}
         title="Click on map to add POI (P)"
-        className={`justify-between ${isAddingPoi ? activeClass : inactiveClass}`}
+        className={`justify-between border h-8 ${isAddingPoi ? activeClass : inactiveClass}`}
       >
         <span className="flex items-center gap-1.5">
           <Crosshair className="h-4 w-4" />
           <span className="text-xs">Add POI</span>
         </span>
-        <kbd className="text-[10px] font-mono font-bold border border-white/20 bg-white/10 px-1.5 py-0.5 rounded text-foreground/80">
+        <kbd className="text-[10px] font-mono font-bold border border-white/10 bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
           P
         </kbd>
       </Button>
@@ -141,13 +142,13 @@ export function MapToolbar() {
         size="sm"
         onClick={() => setIsDrawingObstacle(!isDrawingObstacle)}
         title="Draw obstacle polygon (B)"
-        className={`justify-between ${isDrawingObstacle ? activeClass : inactiveClass}`}
+        className={`justify-between border h-8 ${isDrawingObstacle ? activeClass : inactiveClass}`}
       >
         <span className="flex items-center gap-1.5">
           <Triangle className="h-4 w-4" />
           <span className="text-xs">Obstacle</span>
         </span>
-        <kbd className="text-[10px] font-mono font-bold border border-white/20 bg-white/10 px-1.5 py-0.5 rounded text-foreground/80">
+        <kbd className="text-[10px] font-mono font-bold border border-white/10 bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
           B
         </kbd>
       </Button>
@@ -159,7 +160,7 @@ export function MapToolbar() {
           size="sm"
           onClick={() => setShowTemplateMenu(!showTemplateMenu)}
           title="Insert a mission template"
-          className={`justify-between w-full ${templateMode ? activeClass : inactiveClass}`}
+          className={`justify-between w-full border h-8 ${templateMode ? activeClass : inactiveClass}`}
         >
           <span className="flex items-center gap-1.5">
             {templateMode === "orbit" ? (
@@ -206,7 +207,7 @@ export function MapToolbar() {
                       {opt.description}
                     </div>
                   </div>
-                  <kbd className="text-[10px] font-mono font-bold border border-white/20 bg-white/10 px-1.5 py-0.5 rounded text-foreground/80 shrink-0">
+                  <kbd className="text-[10px] font-mono font-bold border border-white/10 bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground shrink-0">
                     {opt.key}
                   </kbd>
                 </button>
@@ -226,13 +227,13 @@ export function MapToolbar() {
           setTemplateMode(null);
         }}
         title="Pan / select mode (Esc)"
-        className={`justify-between ${isPanning ? activeClass : inactiveClass}`}
+        className={`justify-between border h-8 ${isPanning ? activeClass : inactiveClass}`}
       >
         <span className="flex items-center gap-1.5">
           <Hand className="h-4 w-4" />
           <span className="text-xs">Pan</span>
         </span>
-        <kbd className="text-[10px] font-mono font-bold border border-white/20 bg-white/10 px-1.5 py-0.5 rounded text-foreground/80">
+        <kbd className="text-[10px] font-mono font-bold border border-white/10 bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
           Esc
         </kbd>
       </Button>
@@ -245,7 +246,7 @@ export function MapToolbar() {
               clearMission();
           }}
           title="Clear all waypoints, POIs, and obstacles"
-          className="bg-background/90 backdrop-blur-sm text-destructive hover:text-destructive"
+          className="bg-[#0b0c0e]/95 border border-white/10 text-destructive hover:text-destructive backdrop-blur shadow-lg shadow-black/40"
         >
           <Trash2 className="h-4 w-4" />
           <span className="text-xs">Clear</span>
