@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Source, Layer } from "react-map-gl/maplibre";
-import type { Waypoint, PointOfInterest } from "@droneroute/shared";
+import { DRONE_MODELS, type Waypoint, type PointOfInterest } from "@droneroute/shared";
+import { useMissionStore } from "@/store/missionStore";
 
 interface CameraFrustumProps {
   waypoint: Waypoint;
@@ -113,10 +114,104 @@ function computePlaneCorners(
 }
 
 /**
+ * 360° dual-lens drone: two fixed lenses (pitch −90° down + +90° up, ~200°
+ * each) stitched to a full sphere. Each lens sees roughly a hemisphere, so in
+ * the flat map the coverage is a disc of radius ≈ altitude: the downward lens
+ * is filled (blue) and the upward lens is the amber ring (same horizontal
+ * footprint — the difference is above/below the drone).
+ */
+function DualLens360Frustum({ waypoint }: { waypoint: Waypoint }) {
+  const radiusM = Math.max(8, waypoint.height);
+  const ring = useMemo(() => {
+    const N = 36;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= N; i++) {
+      const ang = (i / N) * 360;
+      const e = Math.sin(deg2rad(ang)) * radiusM;
+      const n = Math.cos(deg2rad(ang)) * radiusM;
+      const [lat, lng] = offsetMeters(waypoint.latitude, waypoint.longitude, n, e);
+      pts.push([lng, lat]);
+    }
+    return pts;
+  }, [waypoint.latitude, waypoint.longitude, radiusM]);
+
+  const poly = {
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "Polygon" as const, coordinates: [ring] },
+  };
+  return (
+    <>
+      <Source id="camera-frustum-360" type="geojson" data={poly}>
+        <Layer
+          id="camera-frustum-360-down-fill"
+          type="fill"
+          paint={{ "fill-color": "#38bdf8", "fill-opacity": 0.12 }}
+        />
+        <Layer
+          id="camera-frustum-360-down-line"
+          type="line"
+          paint={{ "line-color": "#38bdf8", "line-width": 1.5, "line-opacity": 0.75 }}
+        />
+        <Layer
+          id="camera-frustum-360-up-line"
+          type="line"
+          paint={{
+            "line-color": "#f59e0b",
+            "line-width": 1.5,
+            "line-opacity": 0.9,
+            "line-dasharray": [3, 2],
+          }}
+        />
+      </Source>
+      {waypoint && (
+        <Source
+          id="camera-frustum-360-center"
+          type="geojson"
+          data={{
+            type: "Feature" as const,
+            properties: {},
+            geometry: {
+              type: "Point" as const,
+              coordinates: [waypoint.longitude, waypoint.latitude],
+            },
+          }}
+        >
+          <Layer
+            id="camera-frustum-360-center-circle"
+            type="circle"
+            paint={{
+              "circle-radius": 3,
+              "circle-color": "#f59e0b",
+              "circle-stroke-color": "#38bdf8",
+              "circle-stroke-width": 1.5,
+            }}
+          />
+        </Source>
+      )}
+    </>
+  );
+}
+
+/**
  * Renders a camera FOV frustum for the selected waypoint.
  * Shows 4 lines from camera to image plane corners + the plane rectangle.
  */
-export function CameraFrustum({ waypoint, pois, is3D }: CameraFrustumProps) {
+export function CameraFrustum(props: CameraFrustumProps) {
+  const cfg = useMissionStore((s) => s.config);
+  const drone = DRONE_MODELS.find(
+    (d) =>
+      d.droneEnumValue === cfg.droneEnumValue &&
+      d.droneSubEnumValue === cfg.droneSubEnumValue,
+  );
+  return drone?.is360 ? (
+    <DualLens360Frustum waypoint={props.waypoint} />
+  ) : (
+    <SingleLensFrustum {...props} />
+  );
+}
+
+function SingleLensFrustum({ waypoint, pois, is3D }: CameraFrustumProps) {
   const heading = useMemo(
     () => resolveHeading(waypoint, pois),
     [waypoint, pois],

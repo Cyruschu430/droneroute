@@ -183,23 +183,17 @@ export function WaypointEditorInline({
           })()}
         </div>
         {is360 ? (
-          <>
-            <Select
-              value={wp.gimbalPitchAngle >= 0 ? "90" : "-90"}
-              onValueChange={(v) => update({ gimbalPitchAngle: Number(v) })}
+          <div>
+            <div
+              className="h-8 flex items-center px-2 rounded-md border border-border bg-secondary/40 text-xs text-muted-foreground"
+              title="360° drone: gimbal does not move; both fixed lenses always cover −90° and +90°"
             >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="-90">−90° — downward lens</SelectItem>
-                <SelectItem value="90">+90° — upward lens</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="text-[10px] text-muted-foreground mt-0.5">
-              360° drone: two fixed 200° lenses (−90° / +90°), no gimbal movement
+              Fixed dual lens: −90° + +90°
             </div>
-          </>
+            <div className="text-[10px] text-muted-foreground mt-0.5">
+              200° top + 200° bottom lens — no gimbal rotation needed
+            </div>
+          </div>
         ) : (
           <>
             <Input
