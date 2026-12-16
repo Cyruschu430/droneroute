@@ -197,7 +197,7 @@ export function WaypointEditorInline({
               </SelectContent>
             </Select>
             <div className="text-[10px] text-muted-foreground mt-0.5">
-              360° drone: two fixed lenses (−90° / +90°), no gimbal movement
+              360° drone: two fixed 200° lenses (−90° / +90°), no gimbal movement
             </div>
           </>
         ) : (

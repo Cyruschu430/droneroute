@@ -18,6 +18,7 @@ import {
 } from "./hkPlanner";
 import { textToPdf } from "./pdf";
 import { generateCorridor } from "./templates";
+import { defaultSensorForDrone, DELIVERABLES } from "./hkPlanner";
 import { checkBuildingClearance } from "./buildingClearance";
 import { buildKml, buildMissionGeoJson, buildMissionJson, buildWaypointsCsv, buildGenericKmz } from "./exportFormats";
 import { importMissionText } from "./importFormats";
@@ -228,5 +229,14 @@ if (!rtKml || rtKml.waypoints.length !== wps.length + 2 || rtKml.obstacles.lengt
 const kmzBytes = buildGenericKmz(kml);
 if (!(kmzBytes[0] === 0x50 && kmzBytes[1] === 0x4b) || kmzBytes.length < kml.length)
   throw new Error("generic KMZ zip header wrong");
+
+// 360 drone sensors: Avata 360 / Antigravity A1 map to dual-200° sensors
+const s360 = defaultSensorForDrone(100, 11);
+const sA1 = defaultSensorForDrone(100, 12);
+if (!s360?.dualLens360 || s360.lensFovDeg !== 200 || !sA1?.dualLens360)
+  throw new Error("360 drone sensors missing");
+const plan360 = planGrid(s360, 60, DELIVERABLES[0]);
+if (!(plan360.gsdCmPx > 0) || !(plan360.footprintWM > 0))
+  throw new Error("360 plan not finite");
 
 console.log("hkPlanner self-check ✅ (GSD, spacing, overlap, video overlap, 3DGS, corridor, building clearance, compliance, Litchi CSV, exports, imports, terrain bake, PDF)");

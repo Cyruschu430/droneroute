@@ -440,7 +440,13 @@ export function GuidedPanel({
         <span>Speed: <b className="text-foreground">{preset.speedMs} m/s</b></span>
         <span>Frame every: <b className="text-foreground">{plan.frameIntervalS.toFixed(2)} s</b></span>
         <span className="col-span-2">
-          Gimbal: <b className="text-foreground">{compatible.gimbalPitch}°</b> ·{" "}
+          Gimbal:{" "}
+          <b className="text-foreground">
+            {sensor.dualLens360
+              ? `fixed ±90° (dual ${sensor.lensFovDeg ?? 200}° lens)`
+              : `${compatible.gimbalPitch}°`}
+          </b>{" "}
+          ·{" "}
           {compatible.capture === "photo" ? (
             <>Trigger: <b className="text-foreground">{compatible.trigger}</b></>
           ) : (

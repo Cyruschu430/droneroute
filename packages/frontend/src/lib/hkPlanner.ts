@@ -19,6 +19,9 @@ export interface SensorSpec {
   focalMm: number;
   pxW: number;
   pxH: number;
+  /** Dual fixed-lens 360° drone camera (200° per lens, top + bottom). */
+  dualLens360?: boolean;
+  lensFovDeg?: number;
 }
 
 /** Verified main-camera specs (same table as OverlapGrid). */
@@ -77,6 +80,31 @@ export const SENSORS: SensorSpec[] = [
     pxW: 8192,
     pxH: 6144,
   },
+  // 360 drones: dual fixed lenses, ~200° each (one facing −90°, one +90°),
+  // stitched to a full sphere. focalMm is an equidistant-fisheye estimate
+  // f ≈ (sensor side / 2) / (FOV/2 in rad); px is per-lens 8K square.
+  {
+    id: "avata360-dual",
+    label: "Dual 1/1.1\" 64 MP square · 200°/lens (Avata 360)",
+    sensorWmm: 9.3,
+    sensorHmm: 9.3,
+    focalMm: 2.66,
+    pxW: 8192,
+    pxH: 8192,
+    dualLens360: true,
+    lensFovDeg: 200,
+  },
+  {
+    id: "antigravity1-dual",
+    label: "Dual 1/1.28\" · 200°/lens (Antigravity A1)",
+    sensorWmm: 8.4,
+    sensorHmm: 8.4,
+    focalMm: 2.4,
+    pxW: 8192,
+    pxH: 8192,
+    dualLens360: true,
+    lensFovDeg: 200,
+  },
   {
     id: "small-1-2.3-12",
     label: "1/2.3\" 12 MP (Mini 2, Mavic 2 Zoom, …)",
@@ -118,6 +146,10 @@ export function defaultSensorForDrone(
         return small;
       case 5:
         return mini5;
+      case 11: // Avata 360
+        return SENSORS.find((s) => s.id === "avata360-dual")!;
+      case 12: // Insta360 Antigravity A1
+        return SENSORS.find((s) => s.id === "antigravity1-dual")!;
       default:
         return null;
     }

@@ -106,8 +106,9 @@ export function MissionConfig() {
 
       {selectedDrone?.is360 && (
         <div className="rounded border border-primary/40 bg-primary/10 p-2 text-[11px] text-primary">
-          360° dual-lens drone: two fixed cameras (−90° down / +90° up). New
-          waypoints default to −90° and the gimbal pitch is locked to ±90°.
+          360° dual-lens drone: two fixed ~200° cameras (−90° down / +90° up)
+          stitched to a full sphere. New waypoints default to −90° and the
+          gimbal pitch is locked to ±90°.
         </div>
       )}
 

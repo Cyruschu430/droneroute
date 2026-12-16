@@ -293,10 +293,22 @@ export const DRONE_MODELS: DroneModel[] = [
     label: "DJI Avata 360",
     droneEnumValue: 100,
     droneSubEnumValue: 11,
+    sensorId: "avata360-dual",
     wpmlSupported: false,
     is360: true,
     payloads: [
       { label: "Dual 360° camera (fixed −90° / +90°)", payloadEnumValue: 0 },
+    ],
+  },
+  {
+    label: "Insta360 Antigravity A1",
+    droneEnumValue: 100,
+    droneSubEnumValue: 12,
+    sensorId: "antigravity1-dual",
+    wpmlSupported: false,
+    is360: true,
+    payloads: [
+      { label: "Dual 360° camera (fixed −90° / +90°, ~200° per lens)", payloadEnumValue: 0 },
     ],
   },
   {

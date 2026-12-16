@@ -44,7 +44,7 @@ const LOCALIZED = [
   "Keyless basemaps: LandsD imagery + labels, LandsD topographic, Esri imagery — no map token",
   "Layers panel: CAD eSUA RFZ zones on by default, LandsD building footprints (TopHeight) overlay",
   "Map search: HK Address Lookup Service (ALS) address / building lookup with fly-to",
-  "31 drone models including consumer / older models (Mini 2 SE, Lito X1, Avata, Avata 360) with a WPML unsupported warning; Avata 360 gimbal pitch locked to ±90°",
+  "32 drone models including consumer / older models (Mini 2 SE, Lito X1, Avata, Avata 360, Antigravity A1) with a WPML unsupported warning; 360° drones default gimbal pitch to ±90° (dual ~200° lenses)",
   "Global flight speed applied to all waypoints, with an Advanced toggle for per-waypoint speed",
   "3DGS planning: speed, frame extraction rate, forward / side overlap limits, 8K 60 fps shooting parameters",
   "AI assistant (human in the loop): describe the job in English or Cantonese, review the suggestion, then apply it yourself",

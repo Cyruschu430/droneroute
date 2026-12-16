@@ -39,8 +39,10 @@ Live: **https://droneroute.cyruschu.com/**
 - **Global flight speed** — one speed for all waypoints; an Advanced toggle
   enables per-waypoint overrides. DJI Avata 360 (dual-lens 360°) defaults the
   gimbal pitch to ±90°.
-- **Drone models** — 31 DJI models including consumer and older models
+- **Drone models** — 32 models including consumer and older models
   (Mini 2 SE, Lito X1, Avata …) with a warning when WPML is not supported.
+  360° drones (DJI Avata 360, Insta360 Antigravity A1): dual fixed ~200° lenses
+  (−90° / +90°), per-lens sensor specs, gimbal pitch locked to ±90°.
 - **Guided planner** — pick a deliverable (orthophoto, 3D mesh, 3DGS from
   video, 360 orbit), enter a target GSD or overlaps, and get altitude, line
   spacing, speed and photo interval. Corridor, grid, orbit, facade and pencil
